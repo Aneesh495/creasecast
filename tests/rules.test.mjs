@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseOvers, overs } from "../build/site/src/units.js";
+import { validateDelivery } from "../build/site/src/delivery.js";
+import { Session } from "../build/site/src/session.js";
+
+export const config = (format = "t20i", limit = 120, method = "manual") => ({
+  version: 1, profile: `icc-men-${format}-2026-10`, competition: "Example", venue: "Unknown",
+  teams: [{name:"A", squad:[], eleven:[]}, {name:"B", squad:[], eleven:[]}],
+  first: 0, limit, method, rating: "full-member", source: {kind:"worked-example",reference:"Rules fixture"}
+});
+
+const add = (s, event) => s.apply({ kind: "append", event });
+const play = (s, count, bat = 0) => {
+  for (let i = 0; i < count; i++) add(s, { type: "delivery", bat });
+};
+
+test("overs use integer legal balls", () => {
+  for (let balls = 0; balls <= 300; balls++) assert.equal(parseOvers(overs(balls)), balls);
+  assert.equal(parseOvers("12.4"), 76);
+  assert.throws(() => parseOvers("12.6"));
+});
+
+test("extras and free hit rules", () => {
+  assert.deepEqual(validateDelivery({ type:"delivery", bat:4, extras:{noBall:1} }, false),
+    { total:5, bat:4, extras:{wide:0,noBall:1,bye:0,legBye:0,penalty:0}, wicket:false, legal:false });
+  assert.throws(() => validateDelivery({ type:"delivery", bat:0, wicket:{kind:"lbw"} }, true), /free hit/);
+  assert.equal(validateDelivery({type:"delivery",bat:0,extras:{wide:1},wicket:{kind:"stumped"}},false).wicket,true);
+  assert.throws(() => validateDelivery({type:"delivery",bat:0,extras:{wide:1},wicket:{kind:"caught"}},false), /wide/);
+  const s = new Session(config());
+  add(s, {type:"start"});
+  add(s, {type:"delivery",bat:1,extras:{noBall:1}});
+  add(s, {type:"delivery",bat:0,extras:{wide:2}});
+  assert.equal(s.current.innings[0].freeHit, true);
+  play(s, 1);
+  assert.deepEqual([s.current.innings[0].balls,s.current.innings[0].runs,s.current.innings[0].freeHit], [1,4,false]);
+});
+
+test("rain below minimum and observed stopped par have different outcomes", () => {
+  const build = count => {
+    const s = new Session(config("t20i",30));
+    add(s, {type:"start"}); play(s,30,1); add(s,{type:"start"});
+    play(s,count); return s;
+  };
+  const early = build(29);
+  add(early,{type:"stop",reason:"Rain"});
+  assert.equal(early.current.outcome.kind,"no result");
+  const rain = new Session(config("t20i",120));
+  add(rain,{type:"start"}); play(rain,120); add(rain,{type:"start"});
+  play(rain,30);
+  add(rain,{type:"stop",reason:"Rain"});
+  assert.equal(rain.current.waiting,"stopped-par");
+  add(rain,{type:"official",purpose:"stopped-par",value:0,source:"Scorer"});
+  assert.equal(rain.current.outcome.kind,"tie");
+});
+
+test("draw, follow-on innings victory, and Test tie are distinct", () => {
+  const testConfig = config("test",null);
+  const follow = new Session(testConfig);
+  add(follow,{type:"start"}); play(follow,200,1); add(follow,{type:"close",reason:"declared"});
+  add(follow,{type:"start"}); add(follow,{type:"close",reason:"declared"}); add(follow,{type:"followOn"});
+  add(follow,{type:"start"}); play(follow,100,1); add(follow,{type:"close",reason:"declared"});
+  assert.deepEqual(follow.current.outcome,{kind:"win",winner:0,margin:100,unit:"innings and runs",via:"regulation"});
+
+  const tied = new Session(testConfig);
+  for (let innings = 0; innings < 4; innings++) {
+    add(tied,{type:"start"}); play(tied,2,1); add(tied,{type:"close",reason:"declared"});
+  }
+  assert.equal(tied.current.outcome.kind,"tie");
+  assert.deepEqual(tied.current.innings.map(innings => innings.side),[0,1,0,1]);
+
+  const drawn = new Session(testConfig);
+  add(drawn,{type:"start"}); play(drawn,2,1);
+  add(drawn,{type:"clock",day:5,session:3,minutes:0,note:"Close of play"});
+  add(drawn,{type:"stop",reason:"Time expired"});
+  assert.equal(drawn.current.outcome.kind,"draw");
+  assert.throws(() => add(drawn,{type:"start"}),/ended/);
+});
+
+test("regulation tie enters and can finish repeated Super Overs", () => {
+  const s = new Session(config("t20i",30));
+  add(s,{type:"start"}); play(s,30);
+  add(s,{type:"start"}); play(s,30);
+  assert.equal(s.current.waiting,"super-over");
+  add(s,{type:"start"}); play(s,6);
+  add(s,{type:"start"}); play(s,6);
+  assert.equal(s.current.waiting,"super-over");
+  add(s,{type:"start"}); play(s,6);
+  add(s,{type:"start"}); play(s,1,1);
+  assert.equal(s.current.outcome.via,"super over");
+});
+
+test("edits are transactional and recover identical prefixes", () => {
+  const s = new Session(config());
+  add(s,{type:"start"}); play(s,1,2);
+  assert.throws(() => s.apply({kind:"remove",at:0,reason:"Missing innings"}),/Start an innings/);
+  assert.equal(s.revision,2);
+  s.apply({kind:"replace",at:1,reason:"Scorecard correction",event:{type:"delivery",bat:3}});
+  assert.equal(s.frame(1).innings[0].runs,0);
+  assert.equal(s.current.innings[0].runs,3);
+  assert.deepEqual(Session.open(s.export()).current,s.current);
+});
