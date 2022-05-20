@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "methodology": {"url":"https://images.icc-cricket.com/image/upload/prd/orlbya4cqyhqaceje3b2.pdf","sha256":"f0ba6e3077d15a100f37c6cc84969a6ee7c5e8fa5cf4f5e546c6b6bb04bf032e"},
+    "standard-sheet": {"url":"https://images.icc-cricket.com/image/upload/prd/g9vlypi15msmrfnhucyx.pdf","sha256":"8acd7e2d51d914cf3136a181db9fca378549b1e2ec6f36b009b32d2708494d4b"},
+    "test-2026": {"url":"https://images.icc-cricket.com/image/upload/prd/a8114zro5tkioifz0jqg.pdf","sha256":"5a0af1cf472252a5bc63d2418e6af77babb88c57af70abfcba1703c9d9e20ead"},
+    "odi-2026": {"url":"https://images.icc-cricket.com/image/upload/prd/bxkzkcyvfn6tvi70zh0w.pdf","sha256":"dc120005d2176cc8f442410352b7ce64c84295f0fd0f9a3ed7dc424f4765b6be"},
+    "t20i-2026": {"url":"https://images.icc-cricket.com/image/upload/prd/bsxcho7ufe2pjban0wjp.pdf","sha256":"396a6c64e5ddadbfe6687f4a6653b5be2f3c7fff1038e19e9b3f52bacff4fa47"}
+  },
+  "archives": {
+    "tests":{"format":"Test","url":"https://cricsheet.org/downloads/tests_json.zip","sha256":"9c55ae54c51c632e997c77a97faa7af81676b7474a0bace4417a591de016504c"},
+    "odis":{"format":"ODI","url":"https://cricsheet.org/downloads/odis_json.zip","sha256":"ff2d1eec9e1be3de05911b24e78f4e9370fc36ceb6ee2e691a74186d526fbce2"},
+    "t20s":{"format":"T20I","url":"https://cricsheet.org/downloads/t20s_json.zip","sha256":"6e68dedeadf45adad72f0e4ce5ba7ac107a4d1427db8ddf9a27429c0c957f1d5"}
+  }
+}
