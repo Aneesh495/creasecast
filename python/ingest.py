@@ -243,7 +243,7 @@ def main():
     ordered_match = {}
     transitions = {fmt: np.zeros((3, 3, 8, 2), dtype=np.int64) for fmt in LIMITS}
     for date, identity, fmt, finish, winner, archive, entry in records:
-        history.release(date)
+        history.release(min(date, first_cut))
         if date >= first_cut and frozen_priors is None:
             frozen_priors = {kind: history.dump(kind) for kind in LIMITS}
         split = "train" if date < first_cut else "calibration" if date < second_cut else "test"
@@ -258,7 +258,8 @@ def main():
             transitions[fmt] += transition_counts
         groups[(fmt, split)] += 1
         all_rows[(fmt, split)].extend(rows)
-        heapq.heappush(history.pending, (finish + dt.timedelta(days=protocol["archive_lag_days"]), *prior))
+        if split == "train":
+            heapq.heappush(history.pending, (finish + dt.timedelta(days=protocol["archive_lag_days"]), *prior))
         has_slots = fmt != "Test" or winner == 2
         if split == "test" and has_slots and not evidence[5]:
             example[fmt] = (identity, data)
