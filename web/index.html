@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Cricket scoring, interruption arithmetic and historical match forecasts.">
+  <title>CreaseCast | Cricket scoring and forecasts</title>
+  <link rel="stylesheet" href="./web/style.css">
+  <script type="module" src="./web/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to match</a>
+<header class="masthead">
+  <div class="wordmark"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="3" width="16" height="26" rx="4"/><path d="M8 10h16M8 22h16M13 16h6"/></svg>Crease<span>Cast</span></div>
+  <nav aria-label="Sections">
+    <button type="button" data-view="score" aria-current="page">Scorebook</button>
+    <button type="button" data-view="replay">Archive</button>
+    <button type="button" data-view="audit">Calibration</button>
+  </nav>
+  <button type="button" id="new-match" class="button quiet">New match</button>
+</header>
+<main id="main" tabindex="-1">
+  <div class="page-heading">
+    <div><p class="kicker" id="page-kicker">CRICKET WORKBENCH</p><h1 id="page-title">Match scorebook</h1></div>
+    <div class="page-actions"><button type="button" id="import-button" class="button quiet">Import</button><button type="button" id="export-button" class="button quiet">Export</button></div>
+  </div>
+  <p id="notice" role="status" aria-live="polite" class="notice" hidden></p>
+  <div id="score-view">
+    <section class="scoreboard" aria-labelledby="match-title">
+      <div class="score-main">
+        <div class="score-meta"><span id="format-label">ODI</span><span id="source-label">Worked example</span></div>
+        <h2 id="match-title">Team 1 v Team 2</h2>
+        <div class="score-line"><strong id="score">0/0</strong><span id="score-overs">0.0 overs</span></div>
+        <p id="score-status">Ready to score</p>
+      </div>
+      <div class="crease-graphic" aria-hidden="true"><div class="pitch"><div class="crease"></div><div class="crease second"></div><div class="stumps"></div><div class="stumps second"></div></div></div>
+      <div class="score-aside"><p class="kicker">MATCH STATE</p><p id="match-context"></p><p id="match-venue"></p><p id="match-players"></p></div>
+    </section>
+    <div class="workspace">
+      <div class="left-column">
+        <section class="panel padded" aria-labelledby="control-title" id="controls">
+          <div class="section-heading"><div><p class="kicker">SCORE ENTRY</p><h2 id="control-title">Record a delivery</h2></div><button type="button" id="undo" class="button quiet">Undo latest</button></div>
+          <div id="quick-runs" class="ball-grid" aria-label="Bat runs">
+            <button type="button" data-bat="0" aria-label="Dot ball">0</button><button type="button" data-bat="1">1</button><button type="button" data-bat="2">2</button><button type="button" data-bat="3">3</button><button type="button" data-bat="4">4</button><button type="button" data-bat="6">6</button>
+          </div>
+          <div class="tools"><button type="button" id="ball-editor" class="button quiet">Extras or wicket</button><button type="button" id="innings-button" class="button quiet">Innings and clock</button></div>
+        </section>
+        <section class="panel padded timeline" aria-labelledby="timeline-title">
+          <div class="section-heading"><div><p class="kicker">PLAY BY PLAY</p><h2 id="timeline-title">Match timeline</h2></div><button type="button" id="jump-latest" class="button quiet">Latest</button></div>
+          <label for="cursor" id="cursor-label">Replay position</label>
+          <input type="range" id="cursor" min="0" max="0" value="0">
+          <div id="timeline-controls" class="tools"><button type="button" id="prev" class="button quiet">Previous</button><button type="button" id="next" class="button quiet">Next</button><button type="button" id="correct" class="button quiet">Correct delivery</button></div>
+          <ol id="timeline-items"></ol>
+        </section>
+      </div>
+      <div class="right-column">
+        <section class="panel padded rain" aria-labelledby="rain-title">
+          <div class="section-heading"><div><p class="kicker">INTERRUPTIONS</p><h2 id="rain-title">Rain &amp; targets</h2></div><button type="button" id="rain-action" class="button action">Record rain</button></div>
+          <p id="rain-description" class="secondary"></p>
+          <div class="target-grid"><div><span>Target to win</span><strong id="target">–</strong></div><div><span>Stopped-game par</span><strong id="stopped-par">–</strong></div></div>
+          <p id="target-source" class="secondary"></p>
+          <div id="rain-ledger"></div>
+          <details id="arithmetic"><summary>Calculation details</summary><p id="formula" class="secondary"></p></details>
+          <div class="tools"><button type="button" id="demo" class="button quiet">Rain walkthrough</button><button type="button" id="import-table" class="button quiet">Import ICC table</button></div>
+        </section>
+        <section class="panel padded forecast" aria-labelledby="forecast-title">
+          <div class="section-heading"><div><p class="kicker">OUTCOME DISTRIBUTION</p><h2 id="forecast-title">Match forecast</h2></div><span id="forecast-badge" class="status"></span></div>
+          <div id="distribution"></div>
+          <p id="score-band" class="band"></p><p id="forecast-detail" class="secondary"></p>
+        </section>
+      </div>
+    </div>
+  </div>
+  <section class="panel padded" id="archive-view" hidden aria-labelledby="archive-heading">
+    <h2 id="archive-heading">Historical matches</h2>
+    <p class="secondary">Replay sourced deliveries in recorded order. The terminal result appears after the last recorded event.</p>
+    <div id="archive-grid"></div>
+  </section>
+  <section class="panel padded" id="audit-view" hidden aria-labelledby="audit-heading">
+    <h2 id="audit-heading">Held-out calibration</h2><div id="audit-content"></div>
+  </section>
+</main>
+<footer>CreaseCast <a href="https://cricsheet.org/licensing/">Cricsheet attribution</a><a href="https://www.icc-cricket.com/about/cricket/rules-and-regulations/duckworth-lewis-stern">ICC methodology</a></footer>
+<dialog id="modal"><form id="dialog-form"><div class="section-heading"><h2 id="modal-title"></h2><button type="button" id="cancel" class="button quiet">Cancel</button></div><div id="dialog-fields"></div><p id="dialog-status" class="secondary" aria-live="polite"></p><div class="tools" id="dialog-actions"><button type="button" id="preview" class="button quiet">Preview</button><button type="submit" id="confirm" class="button action">Save</button></div></form></dialog>
+<input type="file" accept=".json,application/json" id="file" hidden>
+</body>
+</html>
