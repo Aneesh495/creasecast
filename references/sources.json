@@ -9,6 +9,6 @@
   "archives": {
     "tests":{"format":"Test","url":"https://cricsheet.org/downloads/tests_json.zip","sha256":"9c55ae54c51c632e997c77a97faa7af81676b7474a0bace4417a591de016504c"},
     "odis":{"format":"ODI","url":"https://cricsheet.org/downloads/odis_json.zip","sha256":"ff2d1eec9e1be3de05911b24e78f4e9370fc36ceb6ee2e691a74186d526fbce2"},
-    "it20s":{"format":"T20I","url":"https://cricsheet.org/downloads/it20s_json.zip","sha256":"df2cad32c7c787c77d9e331fefd10f33ddacd486d5331cf5aeb74b62a5cc670a"}
+    "t20s":{"format":"T20I","url":"https://cricsheet.org/downloads/t20s_json.zip","sha256":"6e68dedeadf45adad72f0e4ce5ba7ac107a4d1427db8ddf9a27429c0c957f1d5"}
   }
 }
