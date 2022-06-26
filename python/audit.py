@@ -1,0 +1,133 @@
+"""Independently recalculate held-out metrics and paired bootstrap estimates."""
+
+import argparse
+import math
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from io_contract import BUILD, ROOT, digest, read_json, write_json
+
+FORMATS = ("Test", "ODI", "T20I")
+
+
+def load_raw(path):
+    with np.load(path, allow_pickle=False) as handle:
+        return dict(handle)
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def close(value, expected, name, tolerance=1e-9):
+    check(math.isfinite(value) and abs(value - expected) <= tolerance, f"{name} mismatch")
+
+
+def independent_metrics(raw):
+    by_match = defaultdict(lambda: [0.0, 0.0, 0])
+    scores = []
+    for i, (probs, y, match) in enumerate(zip(raw["p"], raw["y"], raw["group"], strict=True)):
+        check(len(probs) == 5 and np.isfinite(probs).all() and 0 <= min(probs) <= max(probs) <= 1, "Invalid forecast probabilities")
+        close(float(sum(probs)), 1.0, "probability mass")
+        check(y in range(5), "Unknown actual outcome")
+        group = by_match[int(match)]
+        group[0] += sum((float(p) - (k == y)) ** 2 for k, p in enumerate(probs))
+        group[1] -= math.log(max(1e-12, float(probs[y])))
+        group[2] += 1
+        bands = raw["q"][i]
+        check(len(bands) == 3 and bands[0] <= bands[1] <= bands[2] and bands[0] >= raw["runs"][i], "Invalid score band")
+        if raw["score_mask"][i]:
+            score = int(raw["score"][i])
+            check(raw["runs"][i] <= score, "Final score precedes a greater prefix score")
+            width = int(bands[2] - bands[0])
+            scores.append((bands[0] <= score <= bands[2], width,
+                           width + 10 * max(0, int(bands[0]) - score, score - int(bands[2])), abs(int(bands[1]) - score)))
+    check(by_match and scores, "No eligible evaluation rows")
+    n = len(by_match)
+    brier = {match: b / count for match, (b, _, count) in by_match.items()}
+    summary = {
+        "observations": len(raw["y"]), "matches": n,
+        "brier": sum(brier.values()) / n,
+        "log_loss": sum(log / count for _, log, count in by_match.values()) / n,
+        "coverage80": sum(int(point[0]) for point in scores) / len(scores),
+        "mean_interval80_width": sum(point[1] for point in scores) / len(scores),
+        "interval80_score": sum(point[2] for point in scores) / len(scores),
+        "median_mae": sum(point[3] for point in scores) / len(scores),
+    }
+    return summary, brier
+
+
+def bootstrap(candidate, baseline, count):
+    check(set(candidate) == set(baseline), "Paired evaluation group identities changed")
+    delta = np.array([candidate[key] - baseline[key] for key in sorted(candidate)])
+    chooser = np.random.default_rng(1163)
+    estimates = np.array([delta[chooser.integers(0, len(delta), len(delta))].mean() for _ in range(count)])
+    return float(delta.mean()), float(np.percentile(estimates, 2.5)), float(np.percentile(estimates, 97.5))
+
+
+def run_audit(campaign, corpus, expected_source):
+    declared = read_json(campaign / "matrix.json")
+    identity = declared["inputs"]
+    protocol = read_json(ROOT / "references/protocol.json")
+    check(identity["source"] == expected_source and not identity["diagnostic"], "Training source does not match trusted revision")
+    check(identity["corpus_sha256"] == digest(corpus / "manifest.json"), "Corpus manifest mismatch")
+    check(declared["completed"] >= 60 and sum(map(len, declared["runs"].values())) == declared["completed"], "Required matrix is incomplete")
+    independently = {}
+    aggregate = {}
+    for fmt in FORMATS:
+        partition_path = corpus / f"{fmt}-test.npz"
+        check(declared["corpus"]["partition_sha256"][partition_path.name] == digest(partition_path), "Held-out partition changed")
+        truth = load_raw(partition_path)
+        match_records = {}
+        fmt_runs = declared["runs"][fmt]
+        for run_id, entry in fmt_runs.items():
+            run = campaign / run_id
+            check(digest(run / "raw.npz") == entry["raw_sha256"], f"Prediction digest mismatch: {run_id}")
+            check(digest(run / "model.json") == entry["model_sha256"], f"Model digest mismatch: {run_id}")
+            artifact = read_json(run / "model.json")
+            check(artifact["source"] == identity and artifact["identity"] == run_id and artifact["format"] == fmt, "Mismatched model identity")
+            raw = load_raw(run / "raw.npz")
+            for field in ("y", "group", "score", "score_mask", "stage", "ball", "innings", "runs", "x"):
+                check(np.array_equal(truth[field], raw[field]), f"Held-out truth field changed: {field}")
+            np.testing.assert_allclose(raw["x"][raw["ball"] == 0, 18], 0, rtol=0, atol=0,
+                                       err_msg="A zero-ball prefix contains future batter or bowler identities")
+            summary, groups = independent_metrics(raw)
+            for key, value in summary.items():
+                close(float(value), entry["summary"][key], f"{fmt}/{run_id}/{key}")
+            match_records[run_id] = (summary, groups)
+        strong_id = f"{fmt}-state-only-19"
+        exact_id = f"{fmt}-temporal-19"
+        candidate, candidate_groups = match_records[exact_id]
+        baseline, baseline_groups = match_records[strong_id]
+        delta, lower, upper = bootstrap(candidate_groups, baseline_groups, protocol["bootstrap"])
+        aggregate[fmt] = {
+            "candidate": candidate, "baseline": baseline, "improvement": delta, "lower": lower, "upper": upper,
+            "pass": delta <= -protocol["practical_improvement"] and upper < 0,
+            "seed_brier": {str(seed): match_records[f"{fmt}-temporal-{seed}"][0]["brier"] for seed in protocol["seeds"]},
+            "model": read_json(campaign / exact_id / "model.json")["identity"],
+        }
+        independently[fmt] = {run_id: summary for run_id, (summary, _) in match_records.items()}
+    return {"campaign": campaign.name, "source": expected_source, "completed": declared["completed"],
+            "formats": aggregate, "comparison": independently, "deliveries": declared["corpus"]["deliveries"]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("campaign", type=Path)
+    parser.add_argument("corpus", type=Path)
+    parser.add_argument("--source", required=True)
+    parser.add_argument("--output", type=Path, default=BUILD / "local/audit.json")
+    args = parser.parse_args()
+    report = run_audit(args.campaign, args.corpus, args.source)
+    write_json(args.output, report)
+    for fmt, row in report["formats"].items():
+        print(f"{fmt:4s} groups={row['candidate']['matches']:3d} brier={row['candidate']['brier']:.6f} "
+              f"state={row['baseline']['brier']:.6f} delta={row['improvement']:+.6f} "
+              f"95%=[{row['lower']:+.6f},{row['upper']:+.6f}] gate={'pass' if row['pass'] else 'fail'}")
+
+
+if __name__ == "__main__":
+    main()
