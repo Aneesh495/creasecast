@@ -65,7 +65,7 @@ function nextSide(state: MatchState): Side {
   if (count < 2) return count === 0 ? first : other(first);
   if (state.profile.format === "Test") return count === (state.followOn ? 3 : 2) ? first : other(first);
   if (count === 2) return other(first);
-  return other(active(state)!.side);
+  return count % 2 === 0 ? active(state)!.side : other(active(state)!.side);
 }
 
 function lineup(state: MatchState, side: Side, role: "batting" | "bowling"): string[] {
@@ -182,7 +182,7 @@ function start(state: MatchState, event: Extract<Event, { type: "start" }>, look
   const innings: Innings = { side, superOver, startLimit: limit, limit, runs: pending, wickets: 0, balls: 0,
     attempts: 0, batRuns: 0, extras: { wide: 0, noBall: 0, bye: 0, legBye: 0, penalty: pending },
     closing: null, cuts: [], bowling: Object.create(null), bowler: null, overBowler: null,
-    previousOver: null, batter: null, nonStriker: null, outs: [], retired: [], freeHit: false };
+    previousOverBowlers: [], overBowlers: [], oversCharged: Object.create(null), batter: null, nonStriker: null, outs: [], retired: [], freeHit: false };
   state.pendingPenalty[side] = 0;
   state.innings.push(innings);
   state.waiting = "play";
@@ -310,6 +310,17 @@ export function advance(previous: MatchState, event: Event, lookup?: ResourceLoo
       break;
     case "delivery": {
       requireRule(state.waiting === "play" && innings, "delivery", "Start an innings and supply any required target before scoring.");
+      if (innings.superOver) {
+        const earlier = state.innings.slice(2, -1);
+        const sameSide = earlier.filter(item => item.side === innings.side);
+        const dismissed = sameSide.flatMap(item => item.outs);
+        requireRule(![event.batter, event.nonStriker].some(name => name && dismissed.includes(name)),
+          "super-over", "A batter dismissed in an earlier Super Over cannot bat again.");
+        const previousBowlers = sameSide.at(-1)?.overBowlers ?? [];
+        const former = sameSide.at(-1)?.bowler;
+        requireRule(!event.bowler || (event.bowler !== former && !previousBowlers.includes(event.bowler)),
+          "super-over", "The bowler used in the previous Super Over must change.");
+      }
       scoreDelivery(innings, event, lineup(state, innings.side, "batting"), lineup(state, other(innings.side), "bowling"));
       state.matchStartDay ??= state.clock?.day ?? 1;
       recalculateEnd(state, innings);
@@ -357,6 +368,11 @@ export function advance(previous: MatchState, event: Event, lookup?: ResourceLoo
     case "return":
       requireRule(state.waiting === "play" && innings && innings.retired.includes(event.player), "return", "Record a retirement before recording a return.");
       innings.retired = innings.retired.filter(name => name !== event.player);
+      break;
+    case "bowlerChange":
+      requireRule(state.waiting === "play" && innings && innings.overBowler, "bowler", "No current bowler can be changed.");
+      label(event.reason, "reason for bowler replacement", 500);
+      innings.overBowler = null;
       break;
     case "penalty":
       penalty(state, event);

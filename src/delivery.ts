@@ -76,18 +76,23 @@ export function scoreDelivery(innings: Innings, event: Delivery, batting: readon
   }
 
   if (event.bowler) {
-    requireRule(event.bowler !== innings.previousOver, "bowler", "The same bowler cannot bowl in consecutive overs.");
+    requireRule(!innings.previousOverBowlers.includes(event.bowler), "bowler", "The same bowler cannot bowl in consecutive overs.");
     requireRule(!innings.overBowler || innings.overBowler === event.bowler, "bowler", "A mid-over change needs a scorer's administrative record.");
     const count = Object.hasOwn(innings.bowling, event.bowler) ? innings.bowling[event.bowler]! : 0;
-    if (innings.limit !== null && !innings.superOver && innings.balls % 6 === 0) {
-      const newCount = count + 6;
-      requireRule(newCount <= bowlingQuota(innings.limit, newCount), "quota", "This over would exceed the bowler's allocation.");
-      const allocatedOvers = Math.ceil(innings.limit / 6);
-      const basic = Math.floor(allocatedOvers / 5) * 6;
-      const othersAbove = Object.entries(innings.bowling).filter(([name, used]) => name !== event.bowler && used > basic);
-      requireRule(newCount <= basic || othersAbove.length < allocatedOvers % 5, "quota", "All additional bowling allocations have been used.");
+    if (!innings.overBowlers.includes(event.bowler)) {
+      const oversUsed = Object.hasOwn(innings.oversCharged, event.bowler) ? innings.oversCharged[event.bowler]! : 0;
+      if (innings.limit !== null && !innings.superOver) {
+        const charged = (oversUsed + 1) * 6;
+        requireRule(charged <= bowlingQuota(innings.limit, charged), "quota", "This over would exceed the bowler's allocation.");
+        const allocatedOvers = Math.ceil(innings.limit / 6);
+        const basic = Math.floor(allocatedOvers / 5);
+        const othersAbove = Object.entries(innings.oversCharged).filter(([name, used]) => name !== event.bowler && used > basic);
+        requireRule(oversUsed + 1 <= basic || othersAbove.length < allocatedOvers % 5, "quota", "All additional bowling allocations have been used.");
+      }
+      Object.defineProperty(innings.oversCharged, event.bowler, { value: oversUsed + 1, enumerable: true, configurable: true, writable: true });
+      innings.overBowlers.push(event.bowler);
     }
-    innings.bowling[event.bowler] = count + Number(score.legal);
+    Object.defineProperty(innings.bowling, event.bowler, { value: count + Number(score.legal), enumerable: true, configurable: true, writable: true });
     innings.overBowler = event.bowler;
     innings.bowler = event.bowler;
   }
@@ -101,7 +106,8 @@ export function scoreDelivery(innings: Innings, event: Delivery, batting: readon
   innings.batter = event.batter ?? null;
   innings.nonStriker = event.nonStriker ?? null;
   if (score.legal && innings.balls % 6 === 0) {
-    innings.previousOver = innings.overBowler;
+    innings.previousOverBowlers = innings.overBowlers;
+    innings.overBowlers = [];
     innings.overBowler = null;
   }
 }
