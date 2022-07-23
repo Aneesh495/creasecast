@@ -3,7 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=24 <25"},
-  "devDependencies": {"typescript": "5.9.3"},
-  "scripts": {"build": "tsc -p tsconfig.json", "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.mjs"}
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.mjs"
+  }
 }
