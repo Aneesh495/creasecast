@@ -1,0 +1,76 @@
+SHELL := /bin/sh
+PYTHON ?= python3
+PORT ?= 8072
+HOST ?= 127.0.0.1
+CORPUS ?= build/corpus
+CAMPAIGN ?= build/training/cc-chronology-v2
+REPLAYS ?= build/replays
+TRAIN_SOURCE ?= $(shell git rev-parse HEAD)
+RUN_ID ?= local-matrix-v2
+PROFILE ?= diagnostic
+EVIDENCE ?=
+THREADS = OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+
+.PHONY: bootstrap doctor build test rules data ingest train replay dls-demo calibrate demo serve bench stress browser docs acceptance verify release
+bootstrap:
+	npm ci --no-audit --no-fund
+
+doctor:
+	$(PYTHON) scripts/doctor.py
+
+build:
+	npm run build
+	$(PYTHON) scripts/prepare.py --campaign "$(CAMPAIGN)" --replays "$(REPLAYS)"
+
+rules:
+	$(PYTHON) python/acquire.py rules
+	$(PYTHON) python/import_standard.py .agent-local/methodology.pdf .agent-local/standard-sheet.pdf build/local/standard.json
+
+test: build
+	npm test
+
+data:
+	$(PYTHON) python/acquire.py archives
+
+ingest: data
+	$(THREADS) $(PYTHON) python/ingest.py --out "$(CORPUS)"
+
+train:
+	$(THREADS) $(PYTHON) python/train.py --campaign "$(RUN_ID)"
+
+calibrate:
+	$(THREADS) $(PYTHON) python/audit.py "$(CAMPAIGN)" "$(CORPUS)" --source "$(TRAIN_SOURCE)"
+
+dls-demo: rules build
+	node tests/official-cases.mjs > build/local/official-cases.json
+	$(PYTHON) python/rules_oracle.py build/local/official-cases.json
+	node -e 'let r=require("./build/local/official-cases.json"); for(let x of r.walkthrough) console.log(x.runs+"/"+x.wickets, "target",x.target.win,"stopped par",x.stoppedPar?.par ?? "pending")'
+
+replay: build
+	node scripts/replay.mjs "$(REPLAYS)"
+
+demo: dls-demo replay
+
+serve: build
+	$(PYTHON) -m http.server "$(PORT)" --bind "$(HOST)" --directory build/site
+
+browser: build
+	node tests/browser.mjs
+
+bench: build
+	node scripts/load.mjs bench
+
+stress: build
+	node scripts/load.mjs stress
+
+docs:
+	$(PYTHON) scripts/check_docs.py
+
+acceptance:
+	$(THREADS) $(PYTHON) python/acceptance.py run --profile "$(PROFILE)" --id "$(RUN_ID)" --campaign "$(CAMPAIGN)" --corpus "$(CORPUS)" --training-source "$(TRAIN_SOURCE)"
+
+verify:
+	$(THREADS) $(PYTHON) python/acceptance.py verify "$(EVIDENCE)" --training-source "$(TRAIN_SOURCE)"
+
+release: test docs
+	$(PYTHON) scripts/package_release.py
