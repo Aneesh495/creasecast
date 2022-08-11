@@ -192,6 +192,8 @@ function drawRain(state: MatchState | undefined, p: Position): void {
   text("rain-description", !show ? `Tests use scheduled time and aggregate scores. ${p.names[p.side]} ${p.lead >= 0 ? "lead by" : "trail by"} ${Math.abs(p.lead)} runs.` :
     replay ? "Archived target revisions appear only when their timing is available." :
       lookup && state?.config.method === "standard" ? "ICC Standard Edition · 2002 resource table" : "Enter the match officials’ revised target or stopped-game par.");
+  button("compare").hidden = !show || !state || !innings || innings.superOver || state.innings.length !== 2;
+  button("compare").disabled = !state || !!state.outcome || cursor !== session.count || state.waiting !== "play";
   text("target", show ? (state?.target?.win ?? p.target ?? "–") : "–");
   text("stopped-par", state?.stoppedPar?.par ?? "–");
   const calculation = state?.stoppedPar?.calculation ?? state?.target?.calculation;
@@ -236,7 +238,11 @@ function renderScore(): void {
   button("next").disabled = cursor === latest;
   button("correct").hidden = !!replay;
   const currentEvent = !replay && cursor > 0 ? session.event(cursor - 1) : undefined;
-  button("correct").disabled = currentEvent?.type !== "delivery";
+  const editable = currentEvent?.type === "delivery" || currentEvent?.type === "cut";
+  button("correct").disabled = !editable;
+  text("correct", currentEvent?.type === "cut" ? "Correct interruption" : "Correct delivery");
+  el("revisions").hidden = !!replay;
+  text("revisions", !replay ? `${session.revision} saved entries · ${session.revision - session.count} net revision records` : "");
   slider.value = String(cursor);
   slider.max = String(latest);
   slider.value = String(cursor);
@@ -330,6 +336,7 @@ function openForm(title: string, fields: string, submit: (data: FormData) => voi
   text("dialog-status", "");
   el("dialog-status").dataset.error = "false";
   button("preview").hidden = !preview;
+  button("confirm").hidden = false;
   form.onsubmit = event => {
     event.preventDefault();
     try {
@@ -417,29 +424,76 @@ function deliveryEditor(existing?: Delivery): void {
   });
 }
 
-function rainDialog(): void {
-  const state = session.current;
+function rainDialog(existing?: Extract<Event, {type:"cut"}>): void {
+  const correctionIndex = existing ? cursor - 1 : undefined;
+  const state = session.frame(correctionIndex ?? session.count);
   const innings = active(state)!;
   const awaiting = state.waiting === "target" || state.waiting === "stopped-par";
   const stopped = state.waiting === "stopped-par";
   const options: [string,string][] = awaiting ? [["official",stopped ? "Enter stopped-game par" : "Enter target to win"]] :
-    [["cut","Reduce allocated overs"],["stop","Stop innings"],["official","Enter official target"]];
+    [["cut","Reduce allocated overs"],["stop","Stop innings"], ...(!existing ? [["official","Enter official target"]] as [string,string][] : [])];
   const parse = (data: FormData): Event => {
     const reason = get(data,"reason");
     if (get(data,"action") === "official") return {type:"official",value:num(data,"value"),purpose:stopped ? "stopped-par" : "target",source:reason};
     if (get(data,"action") === "stop") return {type:"cut",limit:innings.balls,end:true,note:reason};
     return {type:"cut",limit:parseOvers(get(data,"overs")),end:false,note:reason};
   };
-  openForm("Record interruption", select("action","Decision",options) + input("overs","New total overs",overs(innings.limit ?? 0)) +
-    input("value","Official runs") + input("reason","Reason or official source","","text",true),
-    data => update(parse(data)), data => {
-      const next = session.preview(parse(data));
+  const change = (data: FormData, opened: Session): MatchState => {
+    if (correctionIndex === undefined) return opened.preview(parse(data));
+    opened.apply({kind:"replace",at:correctionIndex,event:parse(data),reason:get(data,"revision")});
+    return opened.frame(correctionIndex + 1);
+  };
+  openForm(existing ? "Correct interruption" : "Record interruption",
+    select("action","Decision",options,existing?.end ? "stop" : undefined) +
+    input("overs","New total overs",overs(existing?.limit ?? innings.limit ?? 0)) +
+    input("value","Official runs") + input("reason","Reason or official source",existing?.note ?? "","text",true) +
+    (existing ? input("revision","Correction reason","","text",true) : ""), data => {
+      if (correctionIndex === undefined) update(parse(data));
+      else { change(data,session); persist(); renderScore(); }
+    }, data => {
+      const opened = existing ? Session.open(session.export(),lookup) : session;
+      const next = change(data,opened);
       if (next.outcome) return outcomeText(next);
       const start = active(next);
       const current = next.stoppedPar ?? next.target;
       return [start?.limit !== null && start?.limit !== undefined ? `${overs(start.limit)} allocated overs` : "",
         !current ? `Awaiting ${next.waiting === "stopped-par" ? "stopped-game par" : "official target"}` : `Target ${current.win}, par ${current.par}`].join(" · ");
     });
+  showFields({cut:["overs","reason","revision"],stop:["reason","revision"],official:["value","reason"]});
+}
+
+function showFields(fieldsByAction: Record<string, string[]>): void {
+  const action = form.elements.namedItem("action") as HTMLSelectElement;
+  const refresh = (): void => {
+    const needed = new Set(["action", ...(fieldsByAction[action.value] ?? [])]);
+    for (const control of document.querySelectorAll<HTMLInputElement|HTMLSelectElement>("#dialog-fields input, #dialog-fields select")) {
+      const label = control.closest("label");
+      if (label) label.hidden = !needed.has(control.name);
+    }
+  };
+  action.addEventListener("change",refresh);
+  refresh();
+}
+
+function compareCuts(): void {
+  const before = session.current;
+  const innings = active(before)!;
+  const compute = (data: FormData): string => {
+    const variants = [get(data,"first"),get(data,"second")];
+    return variants.map(input => {
+      const balls = parseOvers(input);
+      const next = session.preview({type:"cut",limit:balls,end:false,note:"Hypothetical cut"});
+      const target = next.target;
+      return `${overs(balls)} overs · ${target ? `target ${target.win}` : "official target needed"}`;
+    }).join("  |  ");
+  };
+  const totalOvers = Math.floor((innings.limit ?? 0) / 6);
+  openForm("Compare possible cuts",
+    input("first","First total overs",Math.max(before.profile.chaseMinimum/6,totalOvers-1)) +
+    input("second","Second total overs",Math.max(before.profile.chaseMinimum/6,totalOvers-2)),
+    () => undefined,compute);
+  button("confirm").hidden = true;
+  text("dialog-status","Comparison only. Saving remains available in Record rain.");
 }
 
 function inningsDialog(): void {
@@ -483,6 +537,9 @@ function inningsDialog(): void {
       const next = session.preview(parse(data));
       return next.outcome ? outcomeText(next) : `Innings ${next.innings.length} · ${next.waiting.replace("-", " ")}`;
     });
+  showFields({start:["overs"],clock:["day","session","minutes","note"],stop:["note"],
+    tiebreakUnavailable:["note"],penalty:["side","runs","note"],bowlerChange:["note"],
+    retire:["retirement","player"],return:["player"],replacement:["side","out","player","batting","bowling","note"]});
 }
 
 function chooseFile(kind: typeof importMode): void {
@@ -568,10 +625,12 @@ button("new-match").onclick = setup;
 button("demo").onclick = openWalkthrough;
 button("ball-editor").onclick = () => deliveryEditor();
 button("innings-button").onclick = inningsDialog;
-button("rain-action").onclick = rainDialog;
+button("rain-action").onclick = () => rainDialog();
+button("compare").onclick = compareCuts;
 button("correct").onclick = () => {
   const event = session.event(cursor-1);
   if (event.type === "delivery") deliveryEditor(event);
+  else if (event.type === "cut") rainDialog(event);
 };
 button("undo").onclick = () => {
   try {

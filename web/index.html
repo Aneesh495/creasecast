@@ -50,7 +50,7 @@
           <label for="cursor" id="cursor-label">Replay position</label>
           <input type="range" id="cursor" min="0" max="0" value="0">
           <div id="timeline-controls" class="tools"><button type="button" id="prev" class="button quiet">Previous</button><button type="button" id="next" class="button quiet">Next</button><button type="button" id="correct" class="button quiet">Correct delivery</button></div>
-          <ol id="timeline-items"></ol>
+          <ol id="timeline-items"></ol><p id="revisions" class="secondary"></p>
         </section>
       </div>
       <div class="right-column">
@@ -61,7 +61,7 @@
           <p id="target-source" class="secondary"></p>
           <div id="rain-ledger"></div>
           <details id="arithmetic"><summary>Calculation details</summary><p id="formula" class="secondary"></p></details>
-          <div class="tools"><button type="button" id="demo" class="button quiet">Rain walkthrough</button><button type="button" id="import-table" class="button quiet">Import ICC table</button></div>
+          <div class="tools"><button type="button" id="compare" class="button quiet">Compare cuts</button><button type="button" id="demo" class="button quiet">Rain walkthrough</button><button type="button" id="import-table" class="button quiet">Import ICC table</button></div>
         </section>
         <section class="panel padded forecast" aria-labelledby="forecast-title">
           <div class="section-heading"><div><p class="kicker">OUTCOME DISTRIBUTION</p><h2 id="forecast-title">Match forecast</h2></div><span id="forecast-badge" class="status"></span></div>
