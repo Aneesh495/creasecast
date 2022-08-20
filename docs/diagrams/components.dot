@@ -1,0 +1,20 @@
+digraph "components" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Module ownership", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Session"];
+  n1 [label="Match transition"];
+  n2 [label="Delivery validation"];
+  n3 [label="Rule profile"];
+  n4 [label="Standard grid"];
+  n5 [label="Historical adapter"];
+  n6 [label="Position"];
+  n7 [label="Forecast"];
+  n0 -> n1 [label="change"];
+  n1 -> n2 [label="attempt"];
+  n1 -> n3 [label="format"];
+  n1 -> n4 [label="rain ledger"];
+  n1 -> n6 [label="current"];
+  n5 -> n6 [label="archived prefix"];
+  n6 -> n7 [label="available fields"];
+}

@@ -1,0 +1,19 @@
+digraph "conditions" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Conditions resolution", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Profile ID"];
+  n1 [label="Test match"];
+  n2 [label="ODI"];
+  n3 [label="T20I"];
+  n4 [label="No DLS"];
+  n5 [label="Chase minimum and powerplay"];
+  n6 [label="Selected interruption source"];
+  n0 -> n1 [label="men's Oct 2026"];
+  n0 -> n2 [label="men's Oct 2026"];
+  n0 -> n3 [label="men's Oct 2026"];
+  n1 -> n4 [label="time and totals"];
+  n2 -> n5 [label="120 legal balls"];
+  n3 -> n5 [label="30 legal balls"];
+  n5 -> n6 [label="Standard or scorer"];
+}

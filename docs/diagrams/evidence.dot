@@ -1,0 +1,19 @@
+digraph "evidence" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Evidence and testing", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Trusted source and archives"];
+  n1 [label="CLI and browser execution"];
+  n2 [label="Raw observations"];
+  n3 [label="Rules oracle"];
+  n4 [label="Metric recalculation"];
+  n5 [label="Model forward check"];
+  n6 [label="Semantic mutations"];
+  n0 -> n1 [label="commit and fingerprints"];
+  n1 -> n2 [label="logs and records"];
+  n2 -> n3 [label="par and resource"];
+  n2 -> n4 [label="held-out scores"];
+  n2 -> n5 [label="frozen probes"];
+  n3 -> n6 [label="swapped or invented"];
+  n5 -> n6 [label="future role or checkpoint"];
+}

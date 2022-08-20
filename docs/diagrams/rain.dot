@@ -1,0 +1,21 @@
+digraph "rain" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Rain ledger", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Allocation before"];
+  n1 [label="Legal balls and wickets"];
+  n2 [label="Old resource"];
+  n3 [label="New resource"];
+  n4 [label="Resource loss"];
+  n5 [label="R1 and R2"];
+  n6 [label="Rounded par"];
+  n7 [label="Target to win"];
+  n0 -> n2 [label="remaining balls"];
+  n1 -> n2 [label="at cut"];
+  n1 -> n3 [label="same wickets"];
+  n2 -> n4 [label="minus"];
+  n3 -> n4 [label="subtracted"];
+  n4 -> n5 [label="subtract from start"];
+  n5 -> n6 [label="ratio, equality or G50"];
+  n6 -> n7 [label="add one"];
+}

@@ -1,0 +1,22 @@
+digraph "forecast" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Forecast head", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Nonterminal prefix"];
+  n1 [label="Known roles and venue"];
+  n2 [label="Feature vector"];
+  n3 [label="Temporal hidden units"];
+  n4 [label="Five event logits"];
+  n5 [label="Remaining score"];
+  n6 [label="Temperature"];
+  n7 [label="Residual quantiles"];
+  n8 [label="Observed result"];
+  n0 -> n2 [label="state and form"];
+  n1 -> n2 [label="shrunk priors"];
+  n2 -> n3 [label="bounded normalization"];
+  n3 -> n4 [label="classification"];
+  n3 -> n5 [label="regression"];
+  n4 -> n6 [label="separate window"];
+  n5 -> n7 [label="separate window"];
+  n0 -> n8 [label="only final event"];
+}
