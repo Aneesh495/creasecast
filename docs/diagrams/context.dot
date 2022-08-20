@@ -1,0 +1,19 @@
+digraph "context" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Context", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Cricsheet archive"];
+  n1 [label="ICC sources"];
+  n2 [label="Scorer"];
+  n3 [label="Offline research"];
+  n4 [label="Rules and scorer"];
+  n5 [label="Browser workbench"];
+  n6 [label="Independent verifier"];
+  n0 -> n3 [label="ZIP members"];
+  n1 -> n4 [label="edition and local table"];
+  n2 -> n4 [label="event"];
+  n3 -> n5 [label="model checkpoint"];
+  n4 -> n5 [label="position"];
+  n3 -> n6 [label="raw forecast"];
+  n4 -> n6 [label="rule cases"];
+}

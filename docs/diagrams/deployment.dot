@@ -1,0 +1,16 @@
+digraph "deployment" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Delivery and source rights", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Repository and locks"];
+  n1 [label="Browser bundle"];
+  n2 [label="Public preview release"];
+  n3 [label="Local ICC PDF import"];
+  n4 [label="Cricsheet attribution"];
+  n5 [label="Static localhost"];
+  n0 -> n1 [label="pinned compiler"];
+  n1 -> n2 [label="packaged assets"];
+  n2 -> n5 [label="serve locally"];
+  n3 -> n5 [label="verified private table"];
+  n4 -> n2 [label="derived artifacts notice"];
+}

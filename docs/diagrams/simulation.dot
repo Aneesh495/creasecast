@@ -1,0 +1,19 @@
+digraph "simulation" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Generative baseline", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Legal delivery histogram"];
+  n1 [label="Phase and wickets"];
+  n2 [label="Smoothed joint mass"];
+  n3 [label="Wicket survival recurrence"];
+  n4 [label="Remaining ball budget"];
+  n5 [label="Score mean and spread"];
+  n6 [label="Comparison head"];
+  n0 -> n2 [label="training counts"];
+  n1 -> n2 [label="select bucket"];
+  n2 -> n3 [label="wicket marginal"];
+  n4 -> n3 [label="finite horizon"];
+  n3 -> n5 [label="expected steps"];
+  n2 -> n5 [label="scoring moments"];
+  n5 -> n6 [label="fit before cutoff"];
+}

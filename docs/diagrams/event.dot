@@ -1,0 +1,22 @@
+digraph "event" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Event progression", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Setup"];
+  n1 [label="Innings active"];
+  n2 [label="Administrative hold"];
+  n3 [label="Next innings"];
+  n4 [label="Tie-break pending"];
+  n5 [label="Observed terminal"];
+  n0 -> n1 [label="start"];
+  n1 -> n1 [label="delivery or clock"];
+  n1 -> n2 [label="missing target or par"];
+  n2 -> n1 [label="source-supplied target"];
+  n1 -> n3 [label="innings ends"];
+  n3 -> n1 [label="start next"];
+  n1 -> n4 [label="regulation tie"];
+  n4 -> n1 [label="Super Over"];
+  n1 -> n5 [label="win or draw"];
+  n2 -> n5 [label="stopped-game decision"];
+  n4 -> n5 [label="tie-break unavailable"];
+}
