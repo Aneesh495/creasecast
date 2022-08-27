@@ -1,0 +1,35 @@
+name: Full research campaign
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: creasecast-research
+  cancel-in-progress: false
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends poppler-utils graphviz
+      - run: make bootstrap
+      - run: python3 -m pip install -r requirements.txt
+      - run: npx playwright-core install --with-deps chromium
+      - run: make acceptance PROFILE=full RUN_ID=ci-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: campaign-evidence
+          path: |
+            build/evidence/
+            build/training/
+            build/corpus/
+          if-no-files-found: warn
+          retention-days: 7
