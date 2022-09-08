@@ -79,9 +79,12 @@ function limitText(position: Position): string {
 function outcomeText(state: MatchState): string {
   const out = state.outcome;
   if (!out) return "";
+  const competition = state.competitionResult;
+  const suffix = competition?.kind === "joint winners" ? " · Joint winners"
+    : competition?.kind === "advances" ? ` · ${state.teams[competition.side].name} advance` : "";
   if (out.kind === "win") {
     const clause = out.unit === "innings and runs" ? `an innings and ${out.margin} runs` : `${out.margin} ${out.margin === 1 ? out.unit.slice(0, -1) : out.unit}`;
-    return `${state.teams[out.winner].name} won by ${clause}${out.via === "regulation" ? "" : ` (${out.via})`}`;
+    return `${state.teams[out.winner].name} won by ${clause}${out.via === "regulation" ? "" : ` (${out.via})`}${suffix}`;
   }
   return `${out.kind[0]!.toUpperCase() + out.kind.slice(1)}. ${out.reason}`;
 }
@@ -104,6 +107,7 @@ function describeEvent(event: Event): string {
     case "tiebreakUnavailable": return `Super Over unavailable · ${event.reason}`;
     case "penalty": return `${event.runs} penalty runs · ${event.note}`;
     case "retire": return `${event.player} ${event.kind}`;
+    case "reserve": return `Reserve-day resumption · ${event.reason}`;
     case "bowlerChange": return `Bowler changed · ${event.reason}`;
     case "return": return `${event.player} returned`;
     case "replacement": return `${event.player} replaced ${event.out}`;
@@ -368,12 +372,14 @@ function setup(): void {
     select("method", "Interruption method", [["manual","Match officials’ figures"],["standard","ICC Standard Edition (2002)"]]) +
     select("rating", "G50 class", [["full-member","Full members (245)"],["other-icc","Other ICC class (200)"]]) +
     select("toss", "Toss winner", [["","Unknown"],["0","Team A"],["1","Team B"]]) +
+    select("groupWinner", "World Cup semi-final group winner", [["","Unknown or does not apply"],["0","Team A"],["1","Team B"]]) +
     input("xiA", "Team A XI (comma-separated)", "", "text", true) + input("xiB", "Team B XI (comma-separated)", "", "text", true) +
     input("squadA", "Team A squad (optional)", "", "text", true) + input("squadB", "Team B squad (optional)", "", "text", true), data => {
     const id = get(data, "profile") as ProfileId;
     const rules = profiles[id];
     const first = num(data, "first") as Side;
     const toss = get(data, "toss");
+    const groupWinner = get(data, "groupWinner");
     const config: MatchConfig = {
       version: 1, profile: id, competition: get(data, "competition"), venue: get(data, "venue"),
       teams: [{ name: get(data,"teamA"), eleven: list(data,"xiA"), squad: list(data,"squadA") },
@@ -381,6 +387,7 @@ function setup(): void {
       first, limit: get(data, "limit") ? parseOvers(get(data, "limit")) : rules.formatLimit,
       method: get(data,"method") === "standard" ? "standard" : "manual",
       rating: get(data,"rating") === "other-icc" ? "other-icc" : "full-member", source: { kind:"manual", reference:"Local scorer" },
+      ...(groupWinner === "" ? {} : { groupWinner:Number(groupWinner) as Side }),
       ...(toss !== "" ? { toss: { winner: Number(toss) as Side, decision: Number(toss) === first ? "bat" : "field" } } : {}),
     };
     const pending = new Session(config, lookup);
@@ -508,6 +515,7 @@ function inningsDialog(): void {
   else options.push(["stop",test ? "End scheduled play" : "End match"]);
   if (state.waiting === "play") options.push(["penalty","Award penalty runs"],["bowlerChange","Change unavailable bowler"],["retire","Record retirement"],["return","Record batter return"]);
   options.push(["replacement","Record replacement"]);
+  if (["t20-semifinal","t20-final"].includes(state.profile.tournament ?? "") && !state.reserveUsed) options.push(["reserve","Resume on reserve day"]);
   const parse = (data: FormData): Event => {
     const action = get(data,"action");
     const note = get(data,"note");
@@ -518,7 +526,7 @@ function inningsDialog(): void {
       case "declared": case "forfeited": return {type:"close",reason:action};
       case "clock": return {type:"clock",day:num(data,"day"),session:num(data,"session") as 1|2|3,minutes:num(data,"minutes"),note};
       case "followOn": return {type:"followOn"};
-      case "bowlerChange": case "tiebreakUnavailable": case "stop": return {type:action,reason:note};
+      case "reserve": case "bowlerChange": case "tiebreakUnavailable": case "stop": return {type:action,reason:note};
       case "penalty": return {type:"penalty",side,runs:num(data,"runs"),note};
       case "retire": return {type:"retire",kind:get(data,"retirement") === "hurt" ? "retired hurt" : get(data,"retirement") === "out" ? "retired out" : "timed out",player};
       case "return": return {type:"return",player};
@@ -538,7 +546,7 @@ function inningsDialog(): void {
       return next.outcome ? outcomeText(next) : `Innings ${next.innings.length} · ${next.waiting.replace("-", " ")}`;
     });
   showFields({start:["overs"],clock:["day","session","minutes","note"],stop:["note"],
-    tiebreakUnavailable:["note"],penalty:["side","runs","note"],bowlerChange:["note"],
+    tiebreakUnavailable:["note"],reserve:["note"],penalty:["side","runs","note"],bowlerChange:["note"],
     retire:["retirement","player"],return:["player"],replacement:["side","out","player","batting","bowling","note"]});
 }
 

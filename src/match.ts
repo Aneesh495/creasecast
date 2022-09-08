@@ -27,6 +27,11 @@ export function newMatch(config: MatchConfig): MatchState {
   requireRule([...teams[0].squad, ...teams[0].eleven].every(name => ![...teams[1].squad, ...teams[1].eleven].includes(name)),
     "team", "A player cannot be listed on both teams.");
   const first = integer(config.first, "First batting team", 0, 1) as Side;
+  if (config.groupWinner !== undefined) {
+    requireRule(rules.tournament === "t20-semifinal", "competition", "Group placing applies to a World Cup semi-final.");
+    integer(config.groupWinner, "Super Eights group winner", 0, 1);
+  }
+  requireRule(!rules.tournament || config.method === "manual", "method", "Use the World Cup match officials' published figures.");
   if (config.toss) {
     integer(config.toss.winner, "Toss winner", 0, 1);
     requireRule(["bat", "field"].includes(config.toss.decision), "toss", "Record the toss decision as bat or field.");
@@ -47,7 +52,7 @@ export function newMatch(config: MatchConfig): MatchState {
     config: { ...structuredClone(config), competition: label(config.competition, "competition"), venue: label(config.venue, "venue"), teams: structuredClone(teams) },
     profile: rules, innings: [], followOn: false, matchStartDay: null, clock: null, teams,
     restrictions: Object.create(null), pendingPenalty: [0, 0], chasePenalty: 0,
-    target: null, stoppedPar: null, waiting: "start", outcome: null, sequence: 0,
+    target: null, stoppedPar: null, reserveUsed: false, reserveUndo: null, competitionResult: null, waiting: "start", outcome: null, sequence: 0,
   };
 }
 
@@ -75,6 +80,12 @@ function lineup(state: MatchState, side: Side, role: "batting" | "bowling"): str
 
 function commitOutcome(state: MatchState, outcome: Outcome): void {
   state.outcome = outcome;
+  if (state.profile.tournament === "t20-semifinal") {
+    const advances = outcome.kind === "win" ? outcome.winner : state.config.groupWinner;
+    state.competitionResult = advances === undefined ? null : {kind:"advances",side:advances};
+  } else if (state.profile.tournament === "t20-final" && outcome.kind !== "win") {
+    state.competitionResult = {kind:"joint winners"};
+  }
   state.waiting = "result";
 }
 
@@ -156,6 +167,7 @@ function start(state: MatchState, event: Extract<Event, { type: "start" }>, look
   const count = state.innings.length;
   const superOver = state.profile.format !== "Test" && count >= 2;
   const previous = active(state);
+  state.reserveUndo = null;
   const initial = state.config.limit;
   let limit: number | null = null;
   state.target = null;
@@ -201,6 +213,9 @@ function rainCut(state: MatchState, event: Extract<Event, { type: "cut" }>, look
   const floor = event.end ? innings.balls : Math.max(state.profile.chaseMinimum, innings.balls + 1);
   const limit = integer(event.limit, "Revised allocation", floor, event.end ? innings.balls : innings.limit - 1);
   if (!event.end) requireRule((innings.limit - limit) % 6 === 0, "cut", "Change the current allocation by whole overs.");
+  if (!event.end && !state.reserveUndo && ["t20-semifinal", "t20-final"].includes(state.profile.tournament ?? "")) {
+    state.reserveUndo = {limit:innings.limit,cutCount:innings.cuts.length,target:state.target ? structuredClone(state.target) : null};
+  }
   innings.cuts.push({ balls: innings.balls, wickets: innings.wickets, newLimit: limit, ended: event.end });
   innings.limit = limit;
   if (state.innings.length === 1) {
@@ -322,6 +337,7 @@ export function advance(previous: MatchState, event: Event, lookup?: ResourceLoo
           "super-over", "The bowler used in the previous Super Over must change.");
       }
       scoreDelivery(innings, event, lineup(state, innings.side, "batting"), lineup(state, other(innings.side), "bowling"));
+      state.reserveUndo = null;
       state.matchStartDay ??= state.clock?.day ?? 1;
       recalculateEnd(state, innings);
       break;
@@ -369,6 +385,21 @@ export function advance(previous: MatchState, event: Event, lookup?: ResourceLoo
       requireRule(state.waiting === "play" && innings && innings.retired.includes(event.player), "return", "Record a retirement before recording a return.");
       innings.retired = innings.retired.filter(name => name !== event.player);
       break;
+    case "reserve": {
+      requireRule(["t20-semifinal", "t20-final"].includes(state.profile.tournament ?? "") && !state.reserveUsed,
+        "reserve", "This profile has no unused reserve day.");
+      requireRule(["start", "play", "target", "super-over"].includes(state.waiting), "reserve", "Resolve the outstanding decision before resumption.");
+      label(event.reason, "reserve-day resumption source", 500);
+      state.reserveUsed = true;
+      if (state.reserveUndo && innings) {
+        innings.limit = state.reserveUndo.limit;
+        innings.cuts.length = state.reserveUndo.cutCount;
+        state.target = state.reserveUndo.target;
+        state.waiting = state.innings.length === 2 && !state.target ? "target" : "play";
+      }
+      state.reserveUndo = null;
+      break;
+    }
     case "bowlerChange":
       requireRule(state.waiting === "play" && innings && innings.overBowler, "bowler", "No current bowler can be changed.");
       label(event.reason, "reason for bowler replacement", 500);

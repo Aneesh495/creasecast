@@ -26,6 +26,7 @@ let browser;
 const checks = [];
 const consoleErrors = [];
 const expectText = async (page, id, expected) => {
+  await page.locator(id).filter({hasText:expected}).waitFor({timeout:5000});
   const actual = await page.locator(id).textContent();
   assert.match(actual ?? "", expected instanceof RegExp ? expected : new RegExp(`^${expected}$`), id);
 };
