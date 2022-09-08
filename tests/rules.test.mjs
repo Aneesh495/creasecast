@@ -119,3 +119,25 @@ test("a split over is charged to both bowlers and restricts the next over", () =
   assert.deepEqual(s.current.innings[0].oversCharged,{First:1,Relief:1});
   assert.throws(() => add(s,{type:"delivery",bat:0,bowler:"First"}),/consecutive/);
 });
+
+test("World Cup reserve day restores only cuts before play actually resumed", () => {
+  for (const playedAfterCut of [false,true]) {
+    const s = new Session({...config(),profile:"icc-t20-wc-2026-semifinal",groupWinner:0});
+    add(s,{type:"start"}); play(s,54,1);
+    add(s,{type:"cut",limit:102,end:false,note:"Reduced to 17 overs"});
+    if (playedAfterCut) play(s,6);
+    add(s,{type:"reserve",reason:"Appendix G scorer decision"});
+    assert.equal(s.current.innings[0].limit,playedAfterCut ? 102 : 120);
+    assert.throws(() => add(s,{type:"reserve",reason:"Third day"}),/unused reserve/);
+  }
+});
+
+test("World Cup knockout minimum and advancement remain distinct from result", () => {
+  const s = new Session({...config(),profile:"icc-t20-wc-2026-semifinal",groupWinner:1});
+  add(s,{type:"start"}); play(s,120,1); add(s,{type:"start"});
+  play(s,59);
+  add(s,{type:"stop",reason:"Reserve day cutoff"});
+  assert.equal(s.current.outcome.kind,"no result");
+  assert.deepEqual(s.current.competitionResult,{kind:"advances",side:1});
+  assert.throws(() => new Session({...config("t20i",42),profile:"icc-t20-wc-2026-final"}),/60 to 120/);
+});

@@ -14,6 +14,7 @@ export interface MatchConfig {
   venue: string;
   teams: [Team, Team];
   first: Side;
+  groupWinner?: Side;
   toss?: { winner: Side; decision: "bat" | "field" };
   limit: number | null;
   method: "standard" | "manual";
@@ -52,6 +53,7 @@ export type Event = Delivery
   | { type: "retire"; kind: "retired out" | "retired hurt" | "timed out"; player: string }
   | { type: "return"; player: string }
   | { type: "bowlerChange"; reason: string }
+  | { type: "reserve"; reason: string }
   | { type: "replacement"; side: Side; out: string; player: string; batting: boolean; bowling: boolean; note: string };
 
 export type CloseReason = "all out" | "allocation" | "declared" | "forfeited" | "target" | "interrupted";
@@ -106,6 +108,9 @@ export interface MatchState {
   chasePenalty: number;
   target: Target | null;
   stoppedPar: Target | null;
+  reserveUsed: boolean;
+  reserveUndo: { limit: number; cutCount: number; target: Target | null } | null;
+  competitionResult: { kind: "advances"; side: Side } | { kind: "joint winners" } | null;
   waiting: "start" | "play" | "target" | "stopped-par" | "super-over" | "result";
   outcome: Outcome | null;
   sequence: number;

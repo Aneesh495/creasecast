@@ -13,6 +13,7 @@ export interface Profile {
   superOvers: boolean;
   source: string;
   edition: string;
+  tournament?: "t20-group" | "t20-semifinal" | "t20-final";
 }
 
 export const profiles = {
@@ -30,6 +31,26 @@ export const profiles = {
     id: "icc-men-t20i-2026-10", title: "ICC men's T20I", format: "T20I", formatLimit: 120,
     chaseMinimum: 30, scheduledDays: 1, superOvers: true, edition: "October 2026",
     source: "https://images.icc-cricket.com/image/upload/prd/bsxcho7ufe2pjban0wjp.pdf",
+  },
+  "icc-wtc-2025-27-league-2026-10": {
+    id: "icc-wtc-2025-27-league-2026-10", title: "ICC World Test Championship league", format: "Test", formatLimit: null,
+    chaseMinimum: 0, scheduledDays: 5, superOvers: false, edition: "2025–27, effective October 2026",
+    source: "https://images.icc-cricket.com/image/upload/prd/jrwhpcwk8mmpv0fx3lnd.pdf",
+  },
+  "icc-t20-wc-2026-group": {
+    id: "icc-t20-wc-2026-group", title: "ICC men's T20 World Cup group stage", format: "T20I", formatLimit: 120,
+    chaseMinimum: 30, scheduledDays: 1, superOvers: true, edition: "2026", tournament: "t20-group",
+    source: "https://images.icc-cricket.com/image/upload/prd/yyt7m8uh9c1uehrbvuwb.pdf",
+  },
+  "icc-t20-wc-2026-semifinal": {
+    id: "icc-t20-wc-2026-semifinal", title: "ICC men's T20 World Cup semi-final", format: "T20I", formatLimit: 120,
+    chaseMinimum: 60, scheduledDays: 1, superOvers: true, edition: "2026", tournament: "t20-semifinal",
+    source: "https://images.icc-cricket.com/image/upload/prd/yyt7m8uh9c1uehrbvuwb.pdf",
+  },
+  "icc-t20-wc-2026-final": {
+    id: "icc-t20-wc-2026-final", title: "ICC men's T20 World Cup final", format: "T20I", formatLimit: 120,
+    chaseMinimum: 60, scheduledDays: 1, superOvers: true, edition: "2026", tournament: "t20-final",
+    source: "https://images.icc-cricket.com/image/upload/prd/yyt7m8uh9c1uehrbvuwb.pdf",
   },
 } as const satisfies Record<string, Profile>;
 
