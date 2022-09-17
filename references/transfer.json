@@ -1,0 +1,12 @@
+{
+  "id": "pooled-holdouts-v1",
+  "source_campaign": "cc-chronology-v2",
+  "held_out_countries": ["Australia", "England", "India"],
+  "split": "reuse frozen train, calibration and test windows",
+  "feature_cutoff": "state and recent observed form only",
+  "seeds": [19, 71, 127],
+  "epochs": 24,
+  "bootstrap": 1000,
+  "primary_measure": "match-weighted Brier",
+  "interpretation": "supplementary diagnostic"
+}
