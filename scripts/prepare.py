@@ -26,6 +26,7 @@ if not args.without_table:
 elif (local / "standard.json").exists():
     (local / "standard.json").unlink()
 for fmt in ("Test", "ODI", "T20I"):
+    optional.append((BUILD / "local" / f"balls-{fmt}.json", f"balls-{fmt}.json"))
     optional.append((args.replays / f"{fmt}.json", f"replay-{fmt}.json"))
     if args.campaign:
         optional.append((args.campaign / f"{fmt}-temporal-19/model.json", f"model-{fmt}.json"))
