@@ -38,12 +38,13 @@ const archives = new Map<Format, Replay>();
 let audit: Audit | undefined;
 let closeModalFocus: HTMLElement | null = null;
 
+interface ReliabilityBin { bin:number; count:number; mean_probability:number; actual_rate:number; }
 interface AuditMetrics { matches: number; brier: number; log_loss: number; coverage80: number; mean_interval80_width: number; }
 interface Audit {
   campaign: string;
   source: string;
   completed: number;
-  formats: Record<Format, { candidate: AuditMetrics; baseline: AuditMetrics; improvement: number; lower: number; upper: number; pass: boolean }>;
+  formats: Record<Format, { candidate: AuditMetrics; baseline: AuditMetrics; improvement: number; lower: number; upper: number; pass: boolean; reliability?: ReliabilityBin[][] }>;
 }
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, content?: string, style?: string): HTMLElementTagNameMap[K] {
@@ -305,6 +306,17 @@ function renderAudit(): void {
     details.append(make("p", `${format} paired Brier difference ${row.improvement.toFixed(4)} (95% match bootstrap ${row.lower.toFixed(4)} to ${row.upper.toFixed(4)}).`, "secondary"));
   }
   target.append(details, make("p", "The model uses archived delivery phases and role priors. Revised chase timing and actual Test session durations are missing from training.", "secondary"));
+  for (const format of formats) {
+    const rows = report.formats[format].reliability;
+    if (!rows) continue;
+    const entry = make("details");
+    entry.append(make("summary",`${format} reliability by outcome and forecast band`));
+    const outcomes = ["Team A win", "Team B win", "Draw", "Tie", "No result"];
+    entry.append(makeTable(["Outcome", "Band", "Observed prefixes", "Mean forecast", "Observed rate"],
+      rows.flatMap((bins,i) => bins.map(b => [outcomes[i]!,`${b.bin*10}–${(b.bin+1)*10}%`,b.count,
+        pc(b.mean_probability*100),pc(b.actual_rate*100)]))));
+    target.append(entry);
+  }
 }
 
 function openReplay(item: Replay): void {
@@ -557,6 +569,31 @@ function inningsDialog(): void {
     retire:["retirement","player"],return:["player"],replacement:["side","out","player","batting","bowling","note"]});
 }
 
+function inspectSources(): void {
+  const state = replay ? undefined : session.frame(cursor);
+  const current = replay?.frames[cursor]?.position ?? positionAt(session,cursor,state!);
+  const trained = models.get(current.format);
+  const facts = [
+    ["Match source", replay?.source ?? state?.config.source.reference],
+    ["Playing conditions", state ? `${state.profile.title} · ${state.profile.edition}` : "Archived observations"],
+    ["Target source", state?.stoppedPar?.source ?? state?.target?.source ?? "Unspecified"],
+    ["Observed participants", [current.batter,current.partner,current.bowler].filter(Boolean).join(" · ") || "None recorded"],
+    ["Archived training artifact", trained ? `${trained.identity} · ${trained.source.source.slice(0,12)}` : "Not loaded"],
+    ["Cutoff", trained ? `Training before ${trained.dates.trainingBefore}. Calibration before ${trained.dates.calibrationBefore}.` : ""],
+  ];
+  openForm("Match and forecast sources","",() => undefined);
+  button("confirm").hidden = true;
+  const slot = el("dialog-fields");
+  slot.append(makeTable(["Field","Value"],facts.map(([key,value]) => [key ?? "",value ?? ""])));
+  if (state) {
+    const source = make("a","Open ICC playing conditions");
+    source.href = state.profile.source;
+    source.target = "_blank";
+    source.rel = "noreferrer";
+    slot.append(source);
+  }
+}
+
 function chooseFile(kind: typeof importMode): void {
   importMode = kind;
   file.value = "";
@@ -658,6 +695,7 @@ button("prev").onclick = () => { cursor--; renderScore(); };
 button("next").onclick = () => { cursor++; renderScore(); };
 button("jump-latest").onclick = () => { cursor = replay ? replay.frames.length-1 : session.count; renderScore(); };
 button("export-button").onclick = exportFile;
+button("source-inspector").onclick = inspectSources;
 button("import-button").onclick = () => chooseFile("session");
 button("import-table").onclick = () => {
   if (tableBytes) announce("The pinned Standard Edition table is loaded. Choose another file to check its identity.");
