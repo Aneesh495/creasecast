@@ -141,3 +141,17 @@ test("World Cup knockout minimum and advancement remain distinct from result", (
   assert.deepEqual(s.current.competitionResult,{kind:"advances",side:1});
   assert.throws(() => new Session({...config("t20i",42),profile:"icc-t20-wc-2026-final"}),/60 to 120/);
 });
+
+test("checkpoint replay preserves edited suffixes across storage intervals", () => {
+  const s = new Session(config("test",null));
+  add(s,{type:"start"}); play(s,150,1);
+  s.apply({kind:"replace",at:63,reason:"Score correction",event:{type:"delivery",bat:3}});
+  s.apply({kind:"remove",at:95,reason:"Duplicate manual entry"});
+  assert.equal(s.corrections,2);
+  assert.equal(s.frame(63).innings[0].runs,62);
+  assert.equal(s.frame(64).innings[0].runs,65);
+  assert.equal(s.frame(96).innings[0].runs,97);
+  for (const index of [0,1,31,32,33,63,64,65,95,96,97,150]) {
+    assert.deepEqual(Session.open(s.export()).frame(index),s.frame(index));
+  }
+});

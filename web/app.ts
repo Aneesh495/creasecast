@@ -250,7 +250,7 @@ function renderScore(): void {
   button("correct").disabled = !editable;
   text("correct", currentEvent?.type === "cut" ? "Correct interruption" : "Correct delivery");
   el("revisions").hidden = !!replay;
-  text("revisions", !replay ? `${session.revision} saved entries · ${session.revision - session.count} net revision records` : "");
+  text("revisions", !replay ? `${session.revision} saved entries · ${session.corrections} corrections` : "");
   slider.value = String(cursor);
   slider.max = String(latest);
   slider.value = String(cursor);

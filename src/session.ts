@@ -15,24 +15,34 @@ export interface SessionFile {
 
 const maxEvents = 16_000;
 const maxRevisions = 24_000;
+const interval = 32;
 
 export class Session {
   private readonly config: MatchConfig;
   private readonly changes: Change[] = [];
   private events: Event[] = [];
-  private frames: MatchState[];
+  private checkpoints = new Map<number, MatchState>();
+  private last: MatchState;
+  private edits = 0;
 
   constructor(config: MatchConfig, private readonly lookup?: ResourceLookup) {
     this.config = structuredClone(config);
-    this.frames = [newMatch(config)];
+    this.last = newMatch(config);
+    this.checkpoints.set(0, this.last);
   }
 
   get count(): number { return this.events.length; }
   get revision(): number { return this.changes.length; }
-  get current(): MatchState { return this.frame(this.count); }
+  get corrections(): number { return this.edits; }
+  get current(): MatchState { return structuredClone(this.last); }
 
   frame(index: number): MatchState {
-    return structuredClone(this.frames[integer(index, "Replay position", 0, this.events.length)]!);
+    integer(index, "Replay position", 0, this.events.length);
+    if (index === this.events.length) return this.current;
+    const preceding = Math.floor(index / interval) * interval;
+    let state = this.checkpoints.get(preceding)!;
+    for (let cursor = preceding; cursor < index; cursor++) state = advance(state, this.events[cursor]!, this.lookup);
+    return structuredClone(state);
   }
 
   event(index: number): Event {
@@ -40,7 +50,7 @@ export class Session {
   }
 
   preview(event: Event): MatchState {
-    return advance(this.frames.at(-1)!, event, this.lookup);
+    return advance(this.last, event, this.lookup);
   }
 
   apply(input: Change): void {
@@ -49,9 +59,9 @@ export class Session {
     const change = structuredClone(input);
     if (change.kind === "append") {
       requireRule(this.events.length < maxEvents, "session", "The match exceeded the event limit.");
-      const updated = this.preview(change.event);
+      this.last = this.preview(change.event);
       this.events.push(change.event);
-      this.frames.push(updated);
+      if (this.count % interval === 0) this.checkpoints.set(this.count, this.last);
     } else {
       requireRule(change.kind === "remove" || change.kind === "replace", "session", "Unknown scoring revision.");
       label(change.reason, "reason for the correction", 500);
@@ -59,10 +69,16 @@ export class Session {
       const replacement = this.events.slice();
       if (change.kind === "remove") replacement.splice(at, 1);
       else replacement[at] = change.event;
-      const frames = this.frames.slice(0, at + 1);
-      for (const event of replacement.slice(at)) frames.push(advance(frames.at(-1)!, event, this.lookup));
-      this.frames = frames;
+      const checkpoints = new Map([...this.checkpoints].filter(([index]) => index <= at));
+      let state = this.frame(at);
+      for (let index = at; index < replacement.length; index++) {
+        state = advance(state, replacement[index]!, this.lookup);
+        if ((index + 1) % interval === 0) checkpoints.set(index + 1, state);
+      }
+      this.last = state;
+      this.checkpoints = checkpoints;
       this.events = replacement;
+      this.edits++;
     }
     this.changes.push(change);
   }
