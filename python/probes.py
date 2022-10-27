@@ -126,6 +126,24 @@ def verify(path, trusted_source):
                     "Wrong model checkpoint or forecast replay")
 
 
+def launch_probe(directory, source):
+    argv = [sys.executable, "python/probes.py", "verify", str(directory.relative_to(ROOT)), "--source", source]
+    result = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=40)
+    return [Path(argv[0]).name, *argv[1:]], result
+
+
+def check_negative_controls(directory, source):
+    expected = {"swapped-target":"par or target", "invented-table":"lookup differs", "future-lineup":"Future lineup",
+                "false-final":"False final score", "wrong-model":"Wrong model", "wrong-source":"Untrusted training",
+                "missing":"ordinary SHA-256", "corrupt":"ordinary SHA-256"}
+    entries = read_json(directory / "results.json")
+    require(set(expected) == {row["name"] for row in entries}, "Negative controls are missing or incomplete")
+    for row in entries:
+        _, result = launch_probe((directory / row["name"]).resolve(), source)
+        require(result.returncode == row["status"] != 0 and expected[row["name"]] in result.stderr,
+                f"Negative control no longer rejects: {row['name']}")
+
+
 def negative_controls(path, trusted_source, output):
     output.mkdir(exist_ok=True)
     results = []
@@ -144,8 +162,7 @@ def negative_controls(path, trusted_source, output):
         change(artifact)
         write_json(target / file, artifact)
         remanifest(target)
-        argv = [sys.executable, str(Path(__file__).relative_to(ROOT)), "verify", str(target), "--source", trusted_source]
-        result = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=40)
+        argv, result = launch_probe(target, trusted_source)
         require(result.returncode != 0 and want in result.stderr, f"Semantic negative control escaped: {name}")
         results.append({"name": name, "argv": argv, "status": result.returncode, "reason": result.stderr.strip().splitlines()[-1]})
     for name, action in [
@@ -155,8 +172,7 @@ def negative_controls(path, trusted_source, output):
         target = output / name
         shutil.copytree(path, target)
         action(target)
-        argv = [sys.executable, str(Path(__file__).relative_to(ROOT)), "verify", str(target), "--source", trusted_source]
-        result = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=40)
+        argv, result = launch_probe(target, trusted_source)
         require(result.returncode != 0 and "ordinary SHA-256" in result.stderr, f"Missing/corrupt negative escaped: {name}")
         results.append({"name": name, "argv": argv, "status": result.returncode, "reason": result.stderr.strip().splitlines()[-1]})
     write_json(output / "results.json", results)
