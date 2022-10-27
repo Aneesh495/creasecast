@@ -13,7 +13,7 @@ from pathlib import Path
 
 from audit import run_audit
 from io_contract import BUILD, ROOT, budget, digest, git_head, read_json, write_json
-from probes import create, negative_controls, verify as verify_probes
+from probes import check_negative_controls, create, negative_controls, verify as verify_probes
 
 
 def ensure(condition, detail):
@@ -33,7 +33,7 @@ def check_source(expected):
 
 def files_for(bundle):
     return {str(item.relative_to(bundle)): digest(item) for item in sorted(bundle.rglob("*"))
-            if item.is_file() and item.name != "MANIFEST.json"}
+            if item.is_file() and item != bundle / "MANIFEST.json"}
 
 
 class Recorder:
@@ -50,7 +50,8 @@ class Recorder:
 
     def run(self, name, argv, timeout=130, extra_env=None):
         start = time.monotonic()
-        env = {**os.environ, **(extra_env or {})}
+        env = {**os.environ, **(extra_env or {}), "MAKEFLAGS":"--no-print-directory"}
+        documented = [(Path(arg).name if i == 0 and arg == sys.executable else arg.replace(str(ROOT), ".")) for i, arg in enumerate(argv)]
         self.append(self.resource_log, {"stage": name, "edge": "start", **budget(60_000_000)})
         stdout = self.bundle / "logs" / f"{name}.stdout"
         stderr = self.bundle / "logs" / f"{name}.stderr"
@@ -60,7 +61,7 @@ class Recorder:
                 result = subprocess.run(argv, timeout=timeout, cwd=ROOT, env=env, stdout=out, stderr=err)
                 status = result.returncode
         finally:
-            self.append(self.log, {"stage": name, "argv": argv, "exit": status, "seconds": time.monotonic() - start,
+            self.append(self.log, {"stage": name, "argv": documented, "exit": status, "seconds": time.monotonic() - start,
                                    "stdout": str(stdout.relative_to(self.bundle)), "stderr": str(stderr.relative_to(self.bundle))})
             self.append(self.resource_log, {"stage": name, "edge": "end", **budget()})
         ensure(status == 0, f"{name} failed with exit {status}. See {stderr}.")
@@ -69,19 +70,19 @@ class Recorder:
 def derive_gates(report):
     required = all(row["pass"] for row in report["formats"].values())
     return {
-        "G01": ["unverified", "October 2026 men's conditions pinned. Full seasonal and competition coverage remains open."],
+        "G01": ["unverified", "October 2026 men's, WTC league and 2026 T20 World Cup profiles pinned. Broader historical coverage remains open."],
         "G02": ["unverified", "Published arithmetic and archive probes checked. Full dismissal and session reconstruction remains open."],
         "G03": ["passed", "Pin-authenticated 301-row local ICC import and whole-over publication comparison."],
         "G04": ["passed", "Published examples 1 through 6, rounding branches and separate Decimal evaluator."],
         "G05": ["passed", "Repeated interruptions, stopped par, minimum overs, target overrides and Test exclusion."],
         "G06": ["passed", "The Professional Edition uses scorer-supplied figures with explicit provenance."],
         "G07": ["unverified", "Zero-ball role and chronology probes passed. Timestamped rain and XI validation remain open."],
-        "G08": ["unverified", "66 original and comparison fits across three formats and three decisive seeds. Pooled transfer remains open."],
+        "G08": ["unverified", "66 decisive-matrix fits across three formats and three seeds. Supplementary pooled and transfer experiments are separate. Sequence-specific and joint learned designs remain open."],
         "G09": ["passed", "Held-out archived stage scores, calibrated intervals and match bootstrap."],
         "G10": ["passed", "Declaration, follow-on, draw, Test tie, no-result, Super Over and result collapse tests."],
         "G11": ["unverified", "Observed roles and fallback priors available. Full verified XI and squad forecast scenarios remain open."],
         "G12": ["unverified" if required else "failed", "Frozen comparison against linear state-only baseline. Forward competition and country holdouts remain open."],
-        "G13": ["unverified", "Desktop and mobile flows passed. Scenario comparison and full archived playing-condition timeline remain open."],
+        "G13": ["unverified", "Desktop and mobile flows passed. Source-bound rain scenario comparison exists. Archival conditions coverage remains open."],
         "G14": ["unverified", "Browser and CLI matched rain outputs and exported session. Sustained cross-platform load remains open."],
         "G15": ["unverified", "Domain reports and raw evidence available. Required applicability studies remain incomplete."],
         "G16": ["passed", "Independent verifier checked rule, forecast, and archive probes and rejected semantic mutations."],
@@ -114,18 +115,19 @@ def run(args):
             corpus = BUILD / "corpus"
             trained_on = git_head()
             checkpoint["training_source"] = trained_on
+        timeline.run("dry-scenarios", [sys.executable, "python/ball_model.py"], 180)
         asset_args = [f"CAMPAIGN={campaign}", f"REPLAYS={args.replays}"]
         timeline.run("arithmetic", ["make", "dls-demo", *asset_args], 180)
         timeline.run("tests", ["make", "test", *asset_args])
         timeline.run("audit", [sys.executable, "python/audit.py", str(campaign), str(corpus),
-                               "--source", trained_on, "--output", str(root / "AUDIT.json")], 180)
+                               "--source", trained_on, "--output", str((root / "AUDIT.json").relative_to(ROOT))], 180)
         shutil.copyfile(root / "AUDIT.json", BUILD / "local/audit.json")
         timeline.run("replay", ["make", "replay", *asset_args])
         timeline.run("bench", ["make", "bench", *asset_args])
         timeline.run("stress", ["make", "stress", *asset_args])
         timeline.run("browser", ["make", "browser", *asset_args], 180, {"CREASECAST_BROWSER_OUT": str(root / "browser")})
         create(root / "probes", campaign, corpus, BUILD / "local/official-cases.json")
-        timeline.run("probes", [sys.executable, "python/probes.py", "verify", str(root / "probes"), "--source", trained_on])
+        timeline.run("probes", [sys.executable, "python/probes.py", "verify", str((root / "probes").relative_to(ROOT)), "--source", trained_on])
         negative_controls(root / "probes", trained_on, root / "negative-controls")
         shutil.copyfile(campaign / "matrix.json", root / "MATRIX.json")
         checkpoint["artifact_locations"] = {
@@ -157,11 +159,10 @@ def verify(args):
     recalculated = run_audit(path / locations["campaign"], path / locations["corpus"], args.training_source)
     ensure(recalculated == read_json(path / "AUDIT.json"), "Forecast audit summaries differ from raw evidence")
     verify_probes(path / "probes", args.training_source)
-    controls = read_json(path / "negative-controls/results.json")
-    ensure(len(controls) >= 8 and all(row["status"] != 0 for row in controls), "Negative controls are missing or incomplete.")
+    check_negative_controls(path / "negative-controls", args.training_source)
     stages = [json.loads(line) for line in (path / "COMMANDS.jsonl").read_text().splitlines()]
     executed = {row["stage"] for row in stages if row["exit"] == 0}
-    ensure({"arithmetic", "tests", "audit", "replay", "bench", "stress", "browser", "probes"} <= executed, "Required command execution missing.")
+    ensure({"dry-scenarios", "arithmetic", "tests", "audit", "replay", "bench", "stress", "browser", "probes"} <= executed, "Required command execution missing.")
     ensure(profile["gates"] == derive_gates(recalculated), "Requirement coverage differs from independent evaluation.")
     ensure(profile["profile"] != "full" or all(status[0] == "passed" for status in profile["gates"].values()),
            "Full acceptance is incomplete.")
