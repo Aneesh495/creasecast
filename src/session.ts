@@ -53,6 +53,10 @@ export class Session {
     return advance(this.last, event, this.lookup);
   }
 
+  previewAt(index: number, event: Event): MatchState {
+    return advance(this.frame(index), event, this.lookup);
+  }
+
   apply(input: Change): void {
     requireRule(this.changes.length < maxRevisions, "session", "The edit history exceeded the local session limit.");
     requireRule(input && typeof input === "object", "session", "Invalid scoring revision.");

@@ -51,6 +51,12 @@ try {
   await expectText(page,"#target","218");
   await expectText(page,"#score","40/1");
   await take(page,"rain-first-cut");
+  await page.getByRole("button",{name:"Compare cuts",exact:true}).click();
+  await page.getByRole("button",{name:"Preview",exact:true}).click();
+  await expectText(page,"#dialog-status",/simulated chase win/);
+  await take(page,"dry-scenarios");
+  await page.keyboard.press("Escape");
+  await expectText(page,"#target","218");
   await page.locator("#cursor").evaluate(element => {element.value="436";element.dispatchEvent(new Event("input",{bubbles:true}));});
   await expectText(page,"#target","209");
   await page.getByRole("button",{name:"Latest",exact:true}).click();
@@ -67,6 +73,9 @@ try {
   assert.equal(await page.locator("meter[aria-label='Draw']").count(),1);
   assert.ok(Number(await page.locator("meter[aria-label='Draw']").getAttribute("value")) > 0);
   await take(page,"test-replay");
+  await page.getByRole("button",{name:"Inspect sources"}).click();
+  await expectText(page,"#dialog-fields",/Test-temporal-19/);
+  await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"Latest",exact:true}).click();
   await expectText(page,"#score-status","draw");
   await expectText(page,"#forecast-badge","Observed result");
