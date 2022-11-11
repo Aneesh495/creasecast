@@ -29,4 +29,4 @@ The research campaign covers 66 fits over 3.96 million source deliveries and thr
 - [Experiment protocol](docs/EXPERIMENT_PLAN.md)
 - [Build status](docs/BUILD_STATUS.md)
 
-The preview implements standard men's profiles from October 2026. The research uses archived men's internationals and a proxy for the Test clock. Revised chase forecasts require reliable revision timing. Match officials' Professional Edition outputs can be entered with attribution.
+The preview implements standard men's profiles from October 2026, that season's World Test Championship league and the 2026 men's T20 World Cup. The research uses archived men's internationals and a proxy for the Test clock. Revised chase forecasts require reliable revision timing. Match officials' Professional Edition outputs can be entered with attribution.
