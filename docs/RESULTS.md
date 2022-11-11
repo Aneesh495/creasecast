@@ -19,3 +19,9 @@ Campaign `cc-chronology-v2` evaluated 66 fits. The cohort contains 3,960,334 rec
 The seed-19 temporal fit passed the frozen comparison against linear state features across all formats. The nonlinear state/form fit did better in Tests and ODIs. T20I's improvement against that alternative is smaller than the declared practical threshold. The current evidence does not establish general accuracy gains from player priors.
 
 The Test model receives played balls as its time proxy. Weather, delayed scoring, pitch condition, true remaining sessions and actual toss-time XIs are absent. The validation bands describe archived outcomes under the documented cohort. The absence of forecasts on revised chases reflects missing revision timestamps. [Data schema](https://cricsheet.org/format/json/)
+
+## Transfer and conditional scenarios
+
+A supplementary campaign used the same chronology but omitted all team, player and venue priors. It fit three pooled seeds, three leave-one-format-out models and one neural and linear pair per country holdout. The fixed holdout countries were Australia, England and India. Training and calibration excluded every match involving any of the three. The match-weighted Brier deltas ranged from -0.13911 for Tests (69 test matches) to -0.02622 for T20Is (161 matches). The T20I confidence interval crossed zero. The raw pooled and format-transfer comparisons are shipped in the research bundle. These exploratory results do not change the deployment checkpoint or the main comparison threshold.
+
+The dry chase comparison uses measured joint legality, scoring and wicket frequencies from 936,214 ODI and 255,059 T20I attempts. It samples fresh events within the selected allocation, updates balls and wickets, and stops at the target, at all out, or when no legal balls remain. The simulation is scenario-conditional. The calibrated outcome model continues to withhold estimates for rain timings outside its training support.
