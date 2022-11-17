@@ -63,9 +63,14 @@ test("draw, follow-on innings victory, and Test tie are distinct", () => {
   assert.deepEqual(follow.current.outcome,{kind:"win",winner:0,margin:100,unit:"innings and runs",via:"regulation"});
 
   const tied = new Session(testConfig);
-  for (let innings = 0; innings < 4; innings++) {
+  for (let innings = 0; innings < 3; innings++) {
     add(tied,{type:"start"}); play(tied,2,1); add(tied,{type:"close",reason:"declared"});
   }
+  add(tied,{type:"start"});
+  assert.throws(() => add(tied,{type:"close",reason:"forfeited"}),/final Test innings/);
+  play(tied,2,1);
+  assert.throws(() => add(tied,{type:"close",reason:"declared"}),/final Test innings/);
+  for (let wicket=0; wicket<10; wicket++) add(tied,{type:"delivery",bat:0,wicket:{kind:"bowled"}});
   assert.equal(tied.current.outcome.kind,"tie");
   assert.deepEqual(tied.current.innings.map(innings => innings.side),[0,1,0,1]);
 
@@ -153,5 +158,34 @@ test("checkpoint replay preserves edited suffixes across storage intervals", () 
   assert.equal(s.frame(96).innings[0].runs,97);
   for (const index of [0,1,31,32,33,63,64,65,95,96,97,150]) {
     assert.deepEqual(Session.open(s.export()).frame(index),s.frame(index));
+  }
+});
+
+test("October 2026 women's playing conditions use their own fielding limits", async () => {
+  const {fieldingPhase} = await import("../build/site/src/fielding.js");
+  assert.deepEqual(fieldingPhase("ODI",132,23,"women"),{name:"Powerplay",maxOutside:2,endsAt:24});
+  assert.deepEqual(fieldingPhase("ODI",132,24,"women"),{name:"Post-powerplay",maxOutside:4,endsAt:132});
+  assert.equal(fieldingPhase("ODI",168,51,"women").maxOutside,4);
+  assert.equal(fieldingPhase("ODI",300,246,"women").maxOutside,4);
+  assert.equal(fieldingPhase("T20I",42,12,"women").maxOutside,2);
+  assert.equal(fieldingPhase("T20I",42,13,"women").maxOutside,4);
+  assert.equal(fieldingPhase("T20I",42,13,"men").maxOutside,5);
+  const base = {...config("odi",300,"standard"), profile:"icc-women-odi-2026-10"};
+  assert.throws(() => new Session(base), /G50 = 200/);
+  assert.equal(new Session({...base,rating:"other-icc"}).current.profile.chaseMinimum,120);
+});
+
+test("women's Tests enforce the agreed schedule and its follow-on threshold", () => {
+  for (const days of [4,5]) {
+    const s = new Session({...config("test",null),profile:`icc-women-test-${days}d-2026-10`});
+    add(s,{type:"start"}); play(s,150,1); add(s,{type:"close",reason:"declared"});
+    add(s,{type:"start"}); add(s,{type:"close",reason:"forfeited"});
+    if (days === 4) {
+      add(s,{type:"followOn"});
+      assert.equal(s.current.followOn,true);
+      assert.throws(() => add(s,{type:"clock",day:5,session:1,minutes:0,note:"Past schedule"}),/Test day/);
+    } else {
+      assert.throws(() => add(s,{type:"followOn"}),/200 runs/);
+    }
   }
 });

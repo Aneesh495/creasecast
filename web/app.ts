@@ -234,7 +234,7 @@ function renderScore(): void {
   text("match-context", state?.clock ? `Day ${state.clock.day}, session ${state.clock.session} · ${state.clock.minutes} min left` :
     replay ? replay.date : state?.config.competition ?? "");
   text("match-venue", replay ? replay.venue : state?.config.venue ?? "");
-  const phase = !innings?.superOver && fieldingPhase(position.format, position.limit, position.balls);
+  const phase = !innings?.superOver && fieldingPhase(position.format, position.limit, position.balls, position.category);
   text("match-players", [position.batter, position.bowler, phase ? `${phase.name} · ${phase.maxOutside} outside` : null].filter(Boolean).join(" · "));
   el("controls").hidden = !!replay;
   for (const key of document.querySelectorAll<HTMLButtonElement>("[data-bat]")) key.disabled = !scoring;
@@ -401,7 +401,7 @@ function setup(): void {
         { name: get(data,"teamB"), eleven: list(data,"xiB"), squad: list(data,"squadB") }],
       first, limit: get(data, "limit") ? parseOvers(get(data, "limit")) : rules.formatLimit,
       method: get(data,"method") === "standard" ? "standard" : "manual",
-      rating: get(data,"rating") === "other-icc" ? "other-icc" : "full-member", source: { kind:"manual", reference:"Local scorer" },
+      rating: rules.category === "women" || get(data,"rating") === "other-icc" ? "other-icc" : "full-member", source: { kind:"manual", reference:"Local scorer" },
       ...(groupWinner === "" ? {} : { groupWinner:Number(groupWinner) as Side }),
       ...(toss !== "" ? { toss: { winner: Number(toss) as Side, decision: Number(toss) === first ? "bat" : "field" } } : {}),
     };
@@ -512,7 +512,7 @@ function compareCuts(): void {
       const target = next.target;
       const artifact = scenarioModels.get(next.profile.format);
       const origin = `${overs(balls)} overs · ${target ? `target ${target.win}` : "official target needed"}`;
-      if (!artifact || !target) return origin;
+      if (!artifact || !target || next.profile.category === "women") return origin;
       const result = simulateChase(positionAt(session, cursor, next), artifact);
       return `${origin} · simulated chase win ${pc(result.win*100)} · tie ${pc(result.tie*100)} · score ${result.q[0]}–${result.q[2]}`;
     }).join("  |  ");
@@ -532,7 +532,7 @@ function inningsDialog(): void {
   const options: [string,string][] = [];
   if (state.waiting === "start" || state.waiting === "super-over") options.push(["start","Start next innings"]);
   if (test && state.waiting === "start" && state.innings.length === 2) options.push(["followOn","Enforce follow-on"]);
-  if (state.waiting === "play" && test) options.push(["declared","Declare innings"],["forfeited","Forfeit innings"]);
+  if (state.waiting === "play" && test && state.innings.length < 4) options.push(["declared","Declare innings"],["forfeited","Forfeit innings"]);
   if (test) options.push(["clock","Set Test clock"]);
   if (state.waiting === "super-over" || active(state)?.superOver) options.push(["tiebreakUnavailable","Super Over unavailable"]);
   else options.push(["stop",test ? "End scheduled play" : "End match"]);

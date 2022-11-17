@@ -57,12 +57,13 @@ export function positionAt(session: Session, cursor: number, state: MatchState):
     recent.unshift({ runs: event.bat + Object.values(event.extras ?? {}).reduce((sum, n) => sum + n, 0), wicket: Number(!!event.wicket) });
   }
   const knownLimit = innings?.limit ?? state.config.limit;
-  const unsupported = innings?.superOver ? "Calibration excludes Super Overs."
+  const unsupported = state.profile.category === "women" ? "The fitted cohort is men’s internationals."
+    : innings?.superOver ? "Calibration excludes Super Overs."
     : state.profile.format !== "Test" && (knownLimit !== state.profile.formatLimit || state.target?.revision === "official")
       ? "The reduced allocation or manually revised target lacks calibrated historical timing."
       : undefined;
   return {
-    format: state.profile.format, names: [state.teams[0].name, state.teams[1].name], venue: state.config.venue,
+    format: state.profile.format, category: state.profile.category, names: [state.teams[0].name, state.teams[1].name], venue: state.config.venue,
     inning: Math.max(1, state.innings.length), side, runs: innings?.runs ?? 0, wickets: innings?.wickets ?? 0,
     balls: innings?.balls ?? 0, limit: knownLimit ?? 2700, target: state.target?.win ?? null,
     lead: aggregate(state, side) - aggregate(state, other(side)),

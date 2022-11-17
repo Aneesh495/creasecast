@@ -2,11 +2,13 @@ import { requireRule } from "./units.js";
 
 export type Format = "Test" | "ODI" | "T20I";
 export type Side = 0 | 1;
+export type Category = "men" | "women";
 
 export interface Profile {
   id: string;
   title: string;
   format: Format;
+  category: Category;
   formatLimit: number | null;
   chaseMinimum: number;
   scheduledDays: number;
@@ -18,37 +20,57 @@ export interface Profile {
 
 export const profiles = {
   "icc-men-test-2026-10": {
-    id: "icc-men-test-2026-10", title: "ICC men's Test", format: "Test", formatLimit: null,
+    id: "icc-men-test-2026-10", title: "ICC men's Test", format: "Test", category: "men", formatLimit: null,
     chaseMinimum: 0, scheduledDays: 5, superOvers: false, edition: "October 2026",
     source: "https://images.icc-cricket.com/image/upload/prd/a8114zro5tkioifz0jqg.pdf",
   },
   "icc-men-odi-2026-10": {
-    id: "icc-men-odi-2026-10", title: "ICC men's ODI", format: "ODI", formatLimit: 300,
+    id: "icc-men-odi-2026-10", title: "ICC men's ODI", format: "ODI", category: "men", formatLimit: 300,
     chaseMinimum: 120, scheduledDays: 1, superOvers: true, edition: "October 2026",
     source: "https://images.icc-cricket.com/image/upload/prd/bxkzkcyvfn6tvi70zh0w.pdf",
   },
   "icc-men-t20i-2026-10": {
-    id: "icc-men-t20i-2026-10", title: "ICC men's T20I", format: "T20I", formatLimit: 120,
+    id: "icc-men-t20i-2026-10", title: "ICC men's T20I", format: "T20I", category: "men", formatLimit: 120,
     chaseMinimum: 30, scheduledDays: 1, superOvers: true, edition: "October 2026",
     source: "https://images.icc-cricket.com/image/upload/prd/bsxcho7ufe2pjban0wjp.pdf",
   },
+  "icc-women-test-4d-2026-10": {
+    id: "icc-women-test-4d-2026-10", title: "ICC women's four-day Test", format: "Test", category: "women", formatLimit: null,
+    chaseMinimum: 0, scheduledDays: 4, superOvers: false, edition: "October 2026",
+    source: "https://images.icc-cricket.com/image/upload/prd/hbwwi78pugzpdwft0v4v.pdf",
+  },
+  "icc-women-test-5d-2026-10": {
+    id: "icc-women-test-5d-2026-10", title: "ICC women's five-day Test", format: "Test", category: "women", formatLimit: null,
+    chaseMinimum: 0, scheduledDays: 5, superOvers: false, edition: "October 2026",
+    source: "https://images.icc-cricket.com/image/upload/prd/hbwwi78pugzpdwft0v4v.pdf",
+  },
+  "icc-women-odi-2026-10": {
+    id: "icc-women-odi-2026-10", title: "ICC women's ODI", format: "ODI", category: "women", formatLimit: 300,
+    chaseMinimum: 120, scheduledDays: 1, superOvers: true, edition: "October 2026",
+    source: "https://images.icc-cricket.com/image/upload/prd/qunpw1kfh3ibxlz58jlw.pdf",
+  },
+  "icc-women-t20i-2026-10": {
+    id: "icc-women-t20i-2026-10", title: "ICC women's T20I", format: "T20I", category: "women", formatLimit: 120,
+    chaseMinimum: 30, scheduledDays: 1, superOvers: true, edition: "October 2026",
+    source: "https://images.icc-cricket.com/image/upload/prd/o3vhm0zw7pppoxpgopke.pdf",
+  },
   "icc-wtc-2025-27-league-2026-10": {
-    id: "icc-wtc-2025-27-league-2026-10", title: "ICC World Test Championship league", format: "Test", formatLimit: null,
+    id: "icc-wtc-2025-27-league-2026-10", title: "ICC World Test Championship league", format: "Test", category: "men", formatLimit: null,
     chaseMinimum: 0, scheduledDays: 5, superOvers: false, edition: "2025–27, effective October 2026",
     source: "https://images.icc-cricket.com/image/upload/prd/jrwhpcwk8mmpv0fx3lnd.pdf",
   },
   "icc-t20-wc-2026-group": {
-    id: "icc-t20-wc-2026-group", title: "ICC men's T20 World Cup group stage", format: "T20I", formatLimit: 120,
+    id: "icc-t20-wc-2026-group", title: "ICC men's T20 World Cup group stage", format: "T20I", category: "men", formatLimit: 120,
     chaseMinimum: 30, scheduledDays: 1, superOvers: true, edition: "2026", tournament: "t20-group",
     source: "https://images.icc-cricket.com/image/upload/prd/yyt7m8uh9c1uehrbvuwb.pdf",
   },
   "icc-t20-wc-2026-semifinal": {
-    id: "icc-t20-wc-2026-semifinal", title: "ICC men's T20 World Cup semi-final", format: "T20I", formatLimit: 120,
+    id: "icc-t20-wc-2026-semifinal", title: "ICC men's T20 World Cup semi-final", format: "T20I", category: "men", formatLimit: 120,
     chaseMinimum: 60, scheduledDays: 1, superOvers: true, edition: "2026", tournament: "t20-semifinal",
     source: "https://images.icc-cricket.com/image/upload/prd/yyt7m8uh9c1uehrbvuwb.pdf",
   },
   "icc-t20-wc-2026-final": {
-    id: "icc-t20-wc-2026-final", title: "ICC men's T20 World Cup final", format: "T20I", formatLimit: 120,
+    id: "icc-t20-wc-2026-final", title: "ICC men's T20 World Cup final", format: "T20I", category: "men", formatLimit: 120,
     chaseMinimum: 60, scheduledDays: 1, superOvers: true, edition: "2026", tournament: "t20-final",
     source: "https://images.icc-cricket.com/image/upload/prd/yyt7m8uh9c1uehrbvuwb.pdf",
   },

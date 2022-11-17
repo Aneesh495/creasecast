@@ -27,6 +27,22 @@
     "wtc-2026": {
       "url": "https://images.icc-cricket.com/image/upload/prd/jrwhpcwk8mmpv0fx3lnd.pdf",
       "sha256": "32e1c0de5fa8dcd49b591f5801557d5221d7fd8724a262f328639900836af01d"
+    },
+    "men-four-day-2026": {
+      "url": "https://images.icc-cricket.com/image/upload/prd/j9wexmqm2dgcyirvepbl.pdf",
+      "sha256": "397c8081aa59de52bc5837a41f6608199a6c80eddf8c394982700ced7aec66a6"
+    },
+    "women-test-2026": {
+      "url": "https://images.icc-cricket.com/image/upload/prd/hbwwi78pugzpdwft0v4v.pdf",
+      "sha256": "264e7c430228f8dd580f1f723e80a9251308f7584c8b5228e78476cefd6d5aeb"
+    },
+    "women-t20i-2026": {
+      "url": "https://images.icc-cricket.com/image/upload/prd/o3vhm0zw7pppoxpgopke.pdf",
+      "sha256": "b709833d25193e8eb406a7834b8f1e3c4d5f1b58aca94d20aefa7576a31c9088"
+    },
+    "women-odi-2026": {
+      "url": "https://images.icc-cricket.com/image/upload/prd/qunpw1kfh3ibxlz58jlw.pdf",
+      "sha256": "72fc6650d55d747533b1c1a9a8dc9ce8a569394b8dfe2691e12298425e2eec1b"
     }
   },
   "archives": {
