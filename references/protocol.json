@@ -1,12 +1,24 @@
 {
-  "id": "cc-chronology-v2",
+  "id": "cc-chronology-v3",
   "cohort": "Men's international six-ball Tests, ODIs and T20Is from the pinned Cricsheet archives",
   "train_before": "2022-01-01",
   "calibration_before": "2024-01-01",
   "archive_lag_days": 10,
-  "checkpoints_per_innings": {"Test": 36, "ODI": 24, "T20I": 12},
-  "fixed_strides": {"Test": 30, "ODI": 12, "T20I": 6},
-  "seeds": [19, 71, 127],
+  "checkpoints_per_innings": {
+    "Test": 36,
+    "ODI": 24,
+    "T20I": 12
+  },
+  "fixed_strides": {
+    "Test": 30,
+    "ODI": 12,
+    "T20I": 6
+  },
+  "seeds": [
+    19,
+    71,
+    127
+  ],
   "primary_comparison": "temporal model vs state-only multinomial on held-out match-average multiclass Brier",
   "practical_improvement": 0.005,
   "bootstrap": 1000,
@@ -17,5 +29,12 @@
   "maximum_mac_used_bytes": 400000000000,
   "epochs": 24,
   "batch_size": 256,
-  "outcomes": ["side A", "side B", "draw", "tie", "no result"]
+  "outcomes": [
+    "side A",
+    "side B",
+    "draw",
+    "tie",
+    "no result"
+  ],
+  "outcome_resolution": "Use the official overall winner, including an archived Super Over winner or bowl-out winner. Retain undecided ties."
 }

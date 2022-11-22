@@ -35,7 +35,7 @@ interface Archive {
       balls_per_over: number;
       gender: string;
       overs?: number;
-      outcome: { winner?: string; result?: string; method?: string; by?: Record<string, number> };
+      outcome: { winner?: string; eliminator?: string; bowl_out?: string; result?: string; method?: string; by?: Record<string, number> };
       event?: { name: string };
     };
     innings: SourceInnings[];
@@ -176,11 +176,14 @@ export function importReplay(value: unknown): Replay {
     }
   }
   const record = info.outcome ?? {};
-  const winner = record.winner ? teams.indexOf(record.winner) : -1;
-  const terminal = winner >= 0 ? winner : ({ draw: 2, tie: 3, "no result": 4 } as Record<string, number>)[record.result ?? ""];
+  const winnerName = record.winner ?? record.eliminator ?? record.bowl_out;
+  const winner = winnerName ? teams.indexOf(winnerName) : -1;
+  const terminal = winner >= 0 ? winner
+    : record.result === "draw" ? 2 : record.result === "tie" ? 3 : record.result === "no result" ? 4 : undefined;
   const position = frames.at(-1)!.position;
   if (terminal !== undefined) {
-    const text = record.winner ? `${record.winner} won` : (record.result ?? "Finished");
+    const resolution = record.eliminator ? " in the Super Over" : record.bowl_out ? " in the bowl-out" : "";
+    const text = winner >= 0 ? `${teams[winner]} won${resolution}` : (record.result ?? "Finished");
     frames.push({ kind: "result", text, position: { ...position, terminal } });
   }
   return { id, source: `Cricsheet match ${id}, revision ${doc.meta.revision}`, format, title: teams.join(" v "), venue,

@@ -13,3 +13,7 @@ Use a single local worker with BLAS bounded to one thread. Ingest ZIP members di
 ## Version 2 correction
 
 The first campaign used the archive for non-official internationals after misreading the Cricsheet match-type enum. Its T20I stage stopped before training because the calibration partition was missing. The first campaign stays available locally with its stopped log and preceding formats' metrics. Version 2 uses the official T20 international download, whose source encodes these as `T20` alongside `team_type: international`. The dates, comparison, stopping rules and practical improvement threshold are unchanged. Version 2 also exports all role counts used in feature estimation so archive and browser agree even when a historical player has only one observed ball.
+
+## Version 3 outcome correction
+
+The replay catalog exposed a label mismatch. Cricsheet records some regulation ties with a separate `eliminator` or `bowl_out` winner. Version 3 uses the recorded overall winner for the result and both outcome and rating labels. True ties retain their original class. The source archives, time windows, candidate designs, seeds and practical threshold stay fixed. The original v2 release retains its full evidence. The v3 rerun corrects labels on the same evaluation window and supplies no new out-of-time accuracy claim.

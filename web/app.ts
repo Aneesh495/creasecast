@@ -3,7 +3,7 @@ import { active } from "../src/match.js";
 import { dismissals } from "../src/match-types.js";
 import type { Delivery, Event, MatchConfig, MatchState } from "../src/match-types.js";
 import { profiles } from "../src/profiles.js";
-import type { Format, ProfileId, Side } from "../src/profiles.js";
+import type { Category, Format, ProfileId, Side } from "../src/profiles.js";
 import { loadBallModel, simulateChase } from "../src/scenario.js";
 import type { BallModel } from "../src/scenario.js";
 import { Session } from "../src/session.js";
@@ -35,6 +35,19 @@ let importMode: "session" | "table";
 const models = new Map<Format, Model>();
 const scenarioModels = new Map<Format, BallModel>();
 const archives = new Map<Format, Replay>();
+let catalog: CatalogRow[] = [];
+let archivePage = 0;
+let archiveRequest: AbortController | undefined;
+
+interface CatalogRow {
+  id: number;
+  format: Format;
+  category: Category;
+  date: string;
+  teams: [string, string];
+  venue: string | null;
+  series: string | null;
+}
 let audit: Audit | undefined;
 let closeModalFocus: HTMLElement | null = null;
 
@@ -119,6 +132,7 @@ function describeEvent(event: Event): string {
 }
 
 function setView(view: typeof mode): void {
+  if (view !== "replay") archiveRequest?.abort();
   mode = view;
   for (const nav of document.querySelectorAll<HTMLButtonElement>("[data-view]")) {
     if (nav.dataset.view === view) nav.setAttribute("aria-current", "page");
@@ -234,7 +248,7 @@ function renderScore(): void {
   text("match-context", state?.clock ? `Day ${state.clock.day}, session ${state.clock.session} · ${state.clock.minutes} min left` :
     replay ? replay.date : state?.config.competition ?? "");
   text("match-venue", replay ? replay.venue : state?.config.venue ?? "");
-  const phase = !innings?.superOver && fieldingPhase(position.format, position.limit, position.balls, position.category);
+  const phase = !replay && !innings?.superOver && fieldingPhase(position.format, position.limit, position.balls, position.category);
   text("match-players", [position.batter, position.bowler, phase ? `${phase.name} · ${phase.maxOutside} outside` : null].filter(Boolean).join(" · "));
   el("controls").hidden = !!replay;
   for (const key of document.querySelectorAll<HTMLButtonElement>("[data-bat]")) key.disabled = !scoring;
@@ -271,6 +285,7 @@ function renderScore(): void {
 }
 
 function renderArchive(): void {
+  renderCatalog();
   const container = el("archive-grid");
   container.replaceChildren();
   if (!archives.size) container.append(make("p", "No built-in archive is installed. Use Import to load a Cricsheet envelope.", "secondary"));
@@ -283,6 +298,68 @@ function renderArchive(): void {
     open.addEventListener("click", () => openReplay(item));
     card.append(open);
     container.append(card);
+  }
+}
+
+function parseCatalog(value: unknown): CatalogRow[] {
+  const document = value as {schema?: string; matches?: unknown};
+  requireRule(document?.schema === "creasecast-archive/1" && Array.isArray(document.matches)
+    && document.matches.length <= 16_000, "archive", "Unsupported local archive catalog.");
+  const matches = document.matches as CatalogRow[];
+  requireRule(matches.every(row => row && Number.isInteger(row.id) && row.id >= 1 && row.id <= 99_999_999
+    && formats.includes(row.format) && ["men","women"].includes(row.category) && /^\d{4}-\d{2}-\d{2}$/.test(row.date)
+    && Array.isArray(row.teams) && row.teams.length === 2 && row.teams.every(member => typeof member === "string")
+    && (row.venue === null || typeof row.venue === "string") && (row.series === null || typeof row.series === "string")),
+  "archive", "Invalid entry in the local archive catalog.");
+  return matches;
+}
+
+async function loadCatalogMatch(row: CatalogRow, control: HTMLButtonElement): Promise<void> {
+  archiveRequest?.abort();
+  const request = new AbortController();
+  archiveRequest = request;
+  control.disabled = true;
+  try {
+    const match = importReplay(await fetchJson(`./api/archive/match/${row.id}`, request.signal));
+    requireRule(match.id === String(row.id) && match.format === row.format && match.date === row.date,
+      "archive", "Match identity differs from the local archive catalog.");
+    if (!request.signal.aborted && mode === "replay") openReplay(match);
+  } catch (error) {
+    if (!request.signal.aborted) announce(describe(error));
+  } finally {
+    if (archiveRequest === request) archiveRequest = undefined;
+    control.disabled = false;
+  }
+}
+
+function renderCatalog(): void {
+  el("archive-library").hidden = catalog.length === 0;
+  if (!catalog.length) return;
+  const words = el<HTMLInputElement>("archive-query").value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const format = el<HTMLSelectElement>("archive-format").value;
+  const category = el<HTMLSelectElement>("archive-category").value;
+  const matches = catalog.filter(row => {
+    if ((format && row.format !== format) || (category && row.category !== category)) return false;
+    const text = [row.id,row.date,...row.teams,row.venue,row.series].join(" ").toLowerCase();
+    return words.every(word => text.includes(word));
+  });
+  const size = 18;
+  const pages = Math.max(1, Math.ceil(matches.length / size));
+  archivePage = Math.max(0, Math.min(pages - 1, archivePage));
+  button("archive-prev").disabled = archivePage === 0;
+  button("archive-next").disabled = archivePage >= pages - 1;
+  text("archive-summary", matches.length
+    ? `${matches.length.toLocaleString()} matches · page ${archivePage+1} of ${pages}` : "No matches found.");
+  const results = el("archive-results");
+  results.replaceChildren();
+  for (const row of matches.slice(archivePage * size, (archivePage + 1) * size)) {
+    const card = make("article", undefined, "archive-result");
+    const open = make("button", "Open match", "button quiet");
+    open.setAttribute("aria-label", `Open match ${row.id}`);
+    open.addEventListener("click", () => void loadCatalogMatch(row, open));
+    card.append(make("p", `${row.format} · ${row.category === "women" ? "Women" : "Men"} · ${row.date}`, "secondary"),
+      make("h4", row.teams.join(" v ")), make("p", row.venue ?? row.series ?? "Venue unavailable", "secondary"), open);
+    results.append(card);
   }
 }
 
@@ -640,8 +717,8 @@ function exportFile(): void {
   setTimeout(() => URL.revokeObjectURL(url),2000);
 }
 
-async function fetchJson(path: string): Promise<unknown> {
-  const response = await fetch(path);
+async function fetchJson(path: string, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(path, signal ? {signal} : undefined);
   if (!response.ok || response.headers.get("content-type")?.includes("text/html")) throw new Error(`Unavailable local artifact: ${path}`);
   return response.json();
 }
@@ -663,6 +740,7 @@ async function boot(): Promise<void> {
       fetchJson(`./local/replay-${format}.json`).then(value => archives.set(format,importReplay(value))),
     ]),
     ...(["ODI","T20I"] as const).map(format => fetchJson(`./local/balls-${format}.json`).then(value => scenarioModels.set(format,loadBallModel(value,format)))),
+    fetchJson("./api/archive/catalog").then(value => { catalog = parseCatalog(value); }),
     fetchJson("./local/audit.json").then(value => { audit = value as Audit; }),
   ]);
   try {
@@ -709,7 +787,20 @@ button("import-table").onclick = () => {
 };
 file.onchange = () => void readRequested();
 slider.oninput = () => { cursor = Number(slider.value); renderScore(); };
-for (const nav of document.querySelectorAll<HTMLButtonElement>("[data-view]")) nav.onclick = () => setView(nav.dataset.view as typeof mode);
+for (const nav of document.querySelectorAll<HTMLButtonElement>("[data-view]")) nav.onclick = () => {
+  const view = nav.dataset.view as typeof mode;
+  if (view === "score" && replay) {
+    replay = undefined;
+    cursor = session.count;
+    announce("");
+  }
+  setView(view);
+};
+for (const id of ["archive-query","archive-format","archive-category"]) {
+  el(id).addEventListener("input", () => { archivePage = 0; renderCatalog(); });
+}
+button("archive-prev").onclick = () => { archivePage--; renderCatalog(); };
+button("archive-next").onclick = () => { archivePage++; renderCatalog(); };
 for (const fast of document.querySelectorAll<HTMLButtonElement>("[data-bat]")) fast.onclick = () => {
   try { const bat = Number(fast.dataset.bat); update({type:"delivery",bat,...(bat === 4 || bat === 6 ? {boundary:true} : {})}); }
   catch (error) { announce(describe(error)); }
