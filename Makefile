@@ -3,15 +3,15 @@ PYTHON ?= python3
 PORT ?= 8072
 HOST ?= 127.0.0.1
 CORPUS ?= build/corpus
-CAMPAIGN ?= build/training/cc-chronology-v2
+CAMPAIGN ?= build/training/cc-chronology-v3
 REPLAYS ?= build/replays
 TRAIN_SOURCE ?= $(shell git rev-parse HEAD)
-RUN_ID ?= local-matrix-v2
+RUN_ID ?= local-matrix-v3
 PROFILE ?= diagnostic
 EVIDENCE ?=
 THREADS = OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 
-.PHONY: bootstrap doctor build test rules data ingest train replay dls-demo calibrate demo serve bench stress browser docs acceptance verify release
+.PHONY: bootstrap doctor build test rules data archive ingest train replay dls-demo calibrate demo serve bench stress browser docs acceptance verify release
 bootstrap:
 	npm ci --no-audit --no-fund
 
@@ -31,6 +31,9 @@ test: build
 
 data:
 	$(PYTHON) python/acquire.py archives
+
+archive: data
+	$(PYTHON) python/archive_catalog.py
 
 ingest: data
 	$(THREADS) $(PYTHON) python/ingest.py --out "$(CORPUS)"
@@ -52,7 +55,7 @@ replay: build
 demo: dls-demo replay
 
 serve: build
-	$(PYTHON) -m http.server "$(PORT)" --bind "$(HOST)" --directory build/site
+	$(PYTHON) python/serve.py --port "$(PORT)" --host "$(HOST)"
 
 browser: build
 	node tests/browser.mjs

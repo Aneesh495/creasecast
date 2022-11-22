@@ -75,6 +75,17 @@
     <h2 id="archive-heading">Historical matches</h2>
     <p class="secondary">Replay sourced deliveries in recorded order. The terminal result appears after the last recorded event.</p>
     <div id="archive-grid"></div>
+    <div id="archive-library" class="archive-library" hidden>
+      <h3>Search the local archive</h3>
+      <div class="archive-filters">
+        <label class="field">Teams, venue, date or match ID<input id="archive-query" type="search" autocomplete="off"></label>
+        <label class="field">Format<select id="archive-format" aria-label="Archive format"><option value="">All formats</option><option>Test</option><option>ODI</option><option>T20I</option></select></label>
+        <label class="field">Category<select id="archive-category" aria-label="Archive category"><option value="">All categories</option><option value="men">Men</option><option value="women">Women</option></select></label>
+      </div>
+      <p id="archive-summary" class="secondary" aria-live="polite"></p>
+      <div id="archive-results"></div>
+      <div class="tools archive-pagination"><button id="archive-prev" type="button" class="button quiet">Previous results</button><button id="archive-next" type="button" class="button quiet">Next results</button></div>
+    </div>
   </section>
   <section class="panel padded" id="audit-view" hidden aria-labelledby="audit-heading">
     <h2 id="audit-heading">Held-out calibration</h2><div id="audit-content"></div>

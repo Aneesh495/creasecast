@@ -25,8 +25,9 @@ ARCHIVE_ENTRY = re.compile(r"^\d+\.json$")
 
 def result(info):
     outcome = info["outcome"]
-    if outcome.get("winner") in info["teams"]:
-        return info["teams"].index(outcome["winner"])
+    winner = outcome.get("winner") or outcome.get("eliminator") or outcome.get("bowl_out")
+    if winner in info["teams"]:
+        return info["teams"].index(winner)
     return {"draw": 2, "tie": 3, "no result": 4}.get(outcome.get("result"))
 
 
