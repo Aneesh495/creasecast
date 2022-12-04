@@ -103,6 +103,9 @@ export function scoreDelivery(innings: Innings, event: Delivery, batting: readon
   innings.wickets += Number(score.wicket);
   for (const key of extras) innings.extras[key] += score.extras[key];
   if (innings.limit !== null) innings.freeHit = score.extras.noBall > 0 || (innings.freeHit && !score.legal);
+  for (const player of [event.batter, event.nonStriker]) {
+    if (player && !innings.battersSeen.includes(player)) innings.battersSeen.push(player);
+  }
   innings.batter = event.batter ?? null;
   innings.nonStriker = event.nonStriker ?? null;
   if (score.legal && innings.balls % 6 === 0) {

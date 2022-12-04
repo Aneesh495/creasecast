@@ -11,7 +11,7 @@ PROFILE ?= diagnostic
 EVIDENCE ?=
 THREADS = OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 
-.PHONY: bootstrap doctor build test rules data archive ingest train replay dls-demo calibrate demo serve bench stress browser docs acceptance verify release
+.PHONY: bootstrap doctor build test rules data archive ingest train replay dls-demo calibrate replay-audit demo serve bench stress browser browser-rules docs acceptance verify release
 bootstrap:
 	npm ci --no-audit --no-fund
 
@@ -49,6 +49,9 @@ dls-demo: rules build
 	$(PYTHON) python/rules_oracle.py build/local/official-cases.json
 	node -e 'let r=require("./build/local/official-cases.json"); for(let x of r.walkthrough) console.log(x.runs+"/"+x.wickets, "target",x.target.win,"stopped par",x.stoppedPar?.par ?? "pending")'
 
+replay-audit: archive build
+	$(PYTHON) python/replay_audit.py
+
 replay: build
 	node scripts/replay.mjs "$(REPLAYS)"
 
@@ -59,6 +62,9 @@ serve: build
 
 browser: build
 	node tests/browser.mjs
+
+browser-rules: build
+	node tests/browser.mjs --rules-only
 
 bench: build
 	node scripts/load.mjs bench

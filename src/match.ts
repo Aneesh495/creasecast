@@ -53,6 +53,7 @@ export function newMatch(config: MatchConfig): MatchState {
   return {
     config: { ...structuredClone(config), competition: label(config.competition, "competition"), venue: label(config.venue, "venue"), teams: structuredClone(teams) },
     profile: rules, innings: [], followOn: false, matchStartDay: null, clock: null, teams,
+    lineupSources: teams.map(team => team.eleven.length ? {event:0,source:"Match setup"} : null) as MatchState["lineupSources"],
     restrictions: Object.create(null), pendingPenalty: [0, 0], chasePenalty: 0,
     target: null, stoppedPar: null, reserveUsed: false, reserveUndo: null, competitionResult: null, waiting: "start", outcome: null, sequence: 0,
   };
@@ -196,7 +197,7 @@ function start(state: MatchState, event: Extract<Event, { type: "start" }>, look
   const innings: Innings = { side, superOver, startLimit: limit, limit, runs: pending, wickets: 0, balls: 0,
     attempts: 0, batRuns: 0, extras: { wide: 0, noBall: 0, bye: 0, legBye: 0, penalty: pending },
     closing: null, cuts: [], bowling: Object.create(null), bowler: null, overBowler: null,
-    previousOverBowlers: [], overBowlers: [], oversCharged: Object.create(null), batter: null, nonStriker: null, outs: [], retired: [], freeHit: false };
+    previousOverBowlers: [], overBowlers: [], oversCharged: Object.create(null), battersSeen: [], batter: null, nonStriker: null, outs: [], retired: [], freeHit: false };
   state.pendingPenalty[side] = 0;
   state.innings.push(innings);
   state.waiting = "play";
@@ -267,6 +268,23 @@ function enterClock(state: MatchState, event: Extract<Event, { type: "clock" }>)
   requireRule(!state.clock || event.day > state.clock.day || (event.day === state.clock.day && event.session >= state.clock.session),
     "clock", "The Test clock cannot move to an earlier session.");
   state.clock = { day: event.day, session: event.session, minutes: event.minutes, note: label(event.note, "clock reference", 500) };
+}
+
+function recordLineup(state: MatchState, event: Extract<Event, { type: "lineup" }>): void {
+  const side = integer(event.side, "Team", 0, 1) as Side;
+  requireRule(!state.lineupSources[side], "lineup", "This XI is already confirmed. Use a documented replacement.");
+  const source = label(event.source, "lineup reference", 500);
+  const team = validateTeam({ ...state.teams[side], eleven:event.eleven });
+  requireRule(team.eleven.length === 11, "lineup", "Confirm all eleven players.");
+  const opposition = state.teams[other(side)];
+  requireRule(team.eleven.every(player => ![...opposition.eleven, ...opposition.squad].includes(player)),
+    "lineup", "A player cannot be listed on both teams.");
+  const observed = new Set(state.innings.flatMap(innings =>
+    innings.side === side ? [...innings.battersSeen, ...innings.outs, ...innings.retired] : Object.keys(innings.bowling)));
+  requireRule([...observed].every(player => team.eleven.includes(player)),
+    "lineup", "The XI conflicts with a player already recorded in this match.");
+  state.teams[side] = team;
+  state.lineupSources[side] = {event:state.sequence + 1,source};
 }
 
 function replacePlayer(state: MatchState, event: Extract<Event, { type: "replacement" }>): void {
@@ -410,6 +428,9 @@ export function advance(previous: MatchState, event: Event, lookup?: ResourceLoo
       break;
     case "penalty":
       penalty(state, event);
+      break;
+    case "lineup":
+      recordLineup(state, event);
       break;
     case "replacement":
       replacePlayer(state, event);
