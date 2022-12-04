@@ -127,6 +127,7 @@ function describeEvent(event: Event): string {
     case "reserve": return `Reserve-day resumption · ${event.reason}`;
     case "bowlerChange": return `Bowler changed · ${event.reason}`;
     case "return": return `${event.player} returned`;
+    case "lineup": return `Playing XI confirmed · ${event.source}`;
     case "replacement": return `${event.player} replaced ${event.out}`;
   }
 }
@@ -349,7 +350,7 @@ function renderCatalog(): void {
   button("archive-prev").disabled = archivePage === 0;
   button("archive-next").disabled = archivePage >= pages - 1;
   text("archive-summary", matches.length
-    ? `${matches.length.toLocaleString()} matches · page ${archivePage+1} of ${pages}` : "No matches found.");
+    ? `${matches.length.toLocaleString()} ${matches.length === 1 ? "match" : "matches"} · page ${archivePage+1} of ${pages}` : "No matches found.");
   const results = el("archive-results");
   results.replaceChildren();
   for (const row of matches.slice(archivePage * size, (archivePage + 1) * size)) {
@@ -615,6 +616,7 @@ function inningsDialog(): void {
   else options.push(["stop",test ? "End scheduled play" : "End match"]);
   if (state.waiting === "play") options.push(["penalty","Award penalty runs"],["bowlerChange","Change unavailable bowler"],["retire","Record retirement"],["return","Record batter return"]);
   options.push(["replacement","Record replacement"]);
+  if (state.lineupSources.some(entry => !entry)) options.push(["lineup","Confirm playing XI"]);
   if (["t20-semifinal","t20-final"].includes(state.profile.tournament ?? "") && !state.reserveUsed) options.push(["reserve","Resume on reserve day"]);
   const parse = (data: FormData): Event => {
     const action = get(data,"action");
@@ -632,6 +634,7 @@ function inningsDialog(): void {
       case "penalty": return {type:"penalty",side,runs:num(data,"runs"),note};
       case "retire": return {type:"retire",kind:get(data,"retirement") === "hurt" ? "retired hurt" : get(data,"retirement") === "out" ? "retired out" : "timed out",player};
       case "return": return {type:"return",player};
+      case "lineup": return {type:"lineup",side,eleven:list(data,"eleven"),source:note};
       default: return {type:"replacement",side,out:get(data,"out"),player,batting:data.has("batting"),bowling:data.has("bowling"),note};
     }
   };
@@ -640,7 +643,7 @@ function inningsDialog(): void {
     input("minutes","Minutes remaining",state.clock?.minutes ?? "","number") + input("runs","Penalty runs",5,"number") +
     select("side","Awarded or replacement team", state.teams.map((team,i) => [String(i),team.name])) +
     select("retirement","Retirement", [["hurt","Retired hurt"],["out","Retired out"],["timed","Timed out"]]) +
-    input("player","Player") + input("out","Outgoing player") +
+    input("player","Player") + input("out","Outgoing player") + input("eleven","Confirmed XI (comma-separated)","","text",true) +
     '<label><input name="batting" type="checkbox" checked> May bat</label><label><input name="bowling" type="checkbox" checked> May bowl</label>' +
     input("note","Decision note or source","","text",true),
     data => update(parse(data)), data => {
@@ -649,18 +652,24 @@ function inningsDialog(): void {
     });
   showFields({start:["overs"],clock:["day","session","minutes","note"],stop:["note"],
     tiebreakUnavailable:["note"],reserve:["note"],penalty:["side","runs","note"],bowlerChange:["note"],
-    retire:["retirement","player"],return:["player"],replacement:["side","out","player","batting","bowling","note"]});
+    retire:["retirement","player"],return:["player"],lineup:["side","eleven","note"],replacement:["side","out","player","batting","bowling","note"]});
 }
 
 function inspectSources(): void {
   const state = replay ? undefined : session.frame(cursor);
   const current = replay?.frames[cursor]?.position ?? positionAt(session,cursor,state!);
   const trained = models.get(current.format);
+  const lineupFacts = state?.teams.map((team,index) => {
+    const known = state?.lineupSources[index];
+    return [`${team.name} XI`, known ? `${team.eleven.join(", ")} · ${known.source} · first recorded at event ${known.event}`
+      : `Missing XI · ${team.squad.length} squad members recorded`];
+  }) ?? [];
   const facts = [
     ["Match source", replay?.source ?? state?.config.source.reference],
     ["Playing conditions", state ? `${state.profile.title} · ${state.profile.edition}` : "Archived observations"],
     ["Target source", state?.stoppedPar?.source ?? state?.target?.source ?? "Unspecified"],
     ["Observed participants", [current.batter,current.partner,current.bowler].filter(Boolean).join(" · ") || "None recorded"],
+    ...lineupFacts,
     ["Archived training artifact", trained ? `${trained.identity} · ${trained.source.source.slice(0,12)}` : "Not loaded"],
     ["Cutoff", trained ? `Training before ${trained.dates.trainingBefore}. Calibration before ${trained.dates.calibrationBefore}.` : ""],
   ];

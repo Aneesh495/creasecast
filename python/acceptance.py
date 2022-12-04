@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import platform
 import shutil
@@ -11,7 +12,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from archive_catalog import CATALOG_PATH
 from audit import run_audit
+from replay_audit import run as audit_archives
 from io_contract import BUILD, ROOT, budget, digest, git_head, read_json, write_json
 from probes import check_negative_controls, create, negative_controls, verify as verify_probes
 
@@ -70,23 +73,46 @@ class Recorder:
 def derive_gates(report):
     required = all(row["pass"] for row in report["formats"].values())
     return {
-        "G01": ["unverified", "October 2026 men's, WTC league and 2026 T20 World Cup profiles pinned. Broader historical coverage remains open."],
-        "G02": ["unverified", "Published arithmetic and archive probes checked. Full dismissal and session reconstruction remains open."],
+        "G01": ["unverified", "October 2026 men's and women's profiles, WTC league and 2026 T20 World Cup are pinned and checked. Broader historical coverage remains open."],
+        "G02": ["unverified", "The complete pinned archive agrees on runs, wickets, balls and results. Independently sourced session chronology remains open."],
         "G03": ["passed", "Pin-authenticated 301-row local ICC import and whole-over publication comparison."],
         "G04": ["passed", "Published examples 1 through 6, rounding branches and separate Decimal evaluator."],
         "G05": ["passed", "Repeated interruptions, stopped par, minimum overs, target overrides and Test exclusion."],
         "G06": ["passed", "The Professional Edition uses scorer-supplied figures with explicit provenance."],
-        "G07": ["unverified", "Zero-ball role and chronology probes passed. Timestamped rain and XI validation remain open."],
+        "G07": ["unverified", "Zero-ball checks and dated archive model cutoff passed. Late sourced manual XIs do not alter earlier frames. Historical timestamps remain open."],
         "G08": ["unverified", "66 decisive-matrix fits across three formats and three seeds. Supplementary pooled and transfer experiments are separate. Sequence-specific and joint learned designs remain open."],
         "G09": ["passed", "Held-out archived stage scores, calibrated intervals and match bootstrap."],
         "G10": ["passed", "Declaration, follow-on, draw, Test tie, no-result, Super Over and result collapse tests."],
-        "G11": ["unverified", "Observed roles and fallback priors available. Full verified XI and squad forecast scenarios remain open."],
+        "G11": ["unverified", "Sourced XI confirmations and observed role priors are visible at the correct scoring event. Historical XI availability and training remain open."],
         "G12": ["unverified" if required else "failed", "Frozen comparison against linear state-only baseline. Forward competition and country holdouts remain open."],
-        "G13": ["unverified", "Desktop and mobile flows passed. Source-bound rain scenario comparison exists. Archival conditions coverage remains open."],
-        "G14": ["unverified", "Browser and CLI matched rain outputs and exported session. Sustained cross-platform load remains open."],
+        "G13": ["passed", "Desktop and mobile scoring, source inspection, three-format replay and full catalog lookup executed."],
+        "G14": ["passed", "Browser restores raw sessions and matches native arithmetic. Independent load checks cover 60 restores of a 2,509-event Test and 1,200 timeline queries."],
         "G15": ["unverified", "Domain reports and raw evidence available. Required applicability studies remain incomplete."],
         "G16": ["passed", "Independent verifier checked rule, forecast, and archive probes and rejected semantic mutations."],
     }
+
+
+def verify_load(path, profile):
+    record = read_json(path)
+    expected = {"bench": (374, 30, 500), "stress": (2509, 60, 1500)}
+    events, repeats, limit = expected[profile]
+    samples = record["samples_ms"]
+    ensure(record["profile"] == profile and record["events"] == events
+           and record["repeats"] == repeats and record["probes"] == repeats * 20
+           and len(samples) == repeats and samples == sorted(samples) and all(math.isfinite(x) and x > 0 for x in samples),
+           "Invalid or incomplete raw replay load samples")
+    p50, p95 = samples[repeats // 2], samples[95 * repeats // 100]
+    ensure(record["p50_ms"] == p50 and record["p95_ms"] == p95 and p95 <= limit
+           and 0 < record["before_bytes"] <= record["peak_bytes"] <= 536_870_912,
+           "Raw replay load samples exceeded the verified budget")
+
+
+def preserve_load(root, profile):
+    log = root / "logs" / f"{profile}.stdout"
+    recorded = ROOT / json.loads(log.read_text().splitlines()[-1])["path"]
+    destination = root / f"LOAD_{profile.upper()}.json"
+    shutil.copyfile(recorded, destination)
+    verify_load(destination, profile)
 
 
 def run(args):
@@ -123,8 +149,14 @@ def run(args):
                                "--source", trained_on, "--output", str((root / "AUDIT.json").relative_to(ROOT))], 180)
         shutil.copyfile(root / "AUDIT.json", BUILD / "local/audit.json")
         timeline.run("replay", ["make", "replay", *asset_args])
+        timeline.run("catalog", ["make", "archive"])
+        shutil.copyfile(CATALOG_PATH, root / "ARCHIVE_CATALOG.json")
+        timeline.run("replay-audit", [sys.executable,"python/replay_audit.py","--output",
+                                     str((root / "ARCHIVE_REPLAY.json").relative_to(ROOT))], 180)
         timeline.run("bench", ["make", "bench", *asset_args])
         timeline.run("stress", ["make", "stress", *asset_args])
+        for load in ("bench","stress"):
+            preserve_load(root, load)
         timeline.run("browser", ["make", "browser", *asset_args], 180, {"CREASECAST_BROWSER_OUT": str(root / "browser")})
         create(root / "probes", campaign, corpus, BUILD / "local/official-cases.json")
         timeline.run("probes", [sys.executable, "python/probes.py", "verify", str((root / "probes").relative_to(ROOT)), "--source", trained_on])
@@ -160,9 +192,13 @@ def verify(args):
     ensure(recalculated == read_json(path / "AUDIT.json"), "Forecast audit summaries differ from raw evidence")
     verify_probes(path / "probes", args.training_source)
     check_negative_controls(path / "negative-controls", args.training_source)
+    ensure(audit_archives(path / "ARCHIVE_CATALOG.json", compare_replay=False) == read_json(path / "ARCHIVE_REPLAY.json"),
+           "Archived replay evidence differs from independent source counts")
+    for load in ("bench","stress"):
+        verify_load(path / f"LOAD_{load.upper()}.json", load)
     stages = [json.loads(line) for line in (path / "COMMANDS.jsonl").read_text().splitlines()]
     executed = {row["stage"] for row in stages if row["exit"] == 0}
-    ensure({"dry-scenarios", "arithmetic", "tests", "audit", "replay", "bench", "stress", "browser", "probes"} <= executed, "Required command execution missing.")
+    ensure({"dry-scenarios", "arithmetic", "tests", "audit", "replay", "catalog", "replay-audit", "bench", "stress", "browser", "probes"} <= executed, "Required command execution missing.")
     ensure(profile["gates"] == derive_gates(recalculated), "Requirement coverage differs from independent evaluation.")
     ensure(profile["profile"] != "full" or all(status[0] == "passed" for status in profile["gates"].values()),
            "Full acceptance is incomplete.")

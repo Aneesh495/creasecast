@@ -31,5 +31,8 @@ for fmt in ("Test", "ODI", "T20I"):
     if args.campaign:
         optional.append((args.campaign / f"{fmt}-temporal-19/model.json", f"model-{fmt}.json"))
 for source, target in optional:
-    if source.exists():
-        shutil.copyfile(source, local / target)
+    destination = local / target
+    if source.is_file():
+        shutil.copyfile(source, destination)
+    elif destination.is_file():
+        destination.unlink()

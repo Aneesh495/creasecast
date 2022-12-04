@@ -11,7 +11,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 9
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +25,9 @@ jobs:
       - run: make bootstrap
       - run: make test
       - run: make dls-demo
+      - run: npx playwright-core install chromium
+      - run: make browser-rules
+      - run: make stress
       - run: make docs
       - run: make release
       - uses: actions/upload-artifact@v4
@@ -32,6 +35,8 @@ jobs:
           name: rules-and-web
           path: |
             build/local/official-cases.json
+            build/browser/CHECKS.json
+            build/load/stress-*.json
             build/release/creasecast-web-preview.zip
             build/release/web-manifest.json
           if-no-files-found: error

@@ -54,6 +54,7 @@ export type Event = Delivery
   | { type: "return"; player: string }
   | { type: "bowlerChange"; reason: string }
   | { type: "reserve"; reason: string }
+  | { type: "lineup"; side: Side; eleven: string[]; source: string }
   | { type: "replacement"; side: Side; out: string; player: string; batting: boolean; bowling: boolean; note: string };
 
 export type CloseReason = "all out" | "allocation" | "declared" | "forfeited" | "target" | "interrupted";
@@ -77,6 +78,7 @@ export interface Innings {
   previousOverBowlers: string[];
   overBowlers: string[];
   oversCharged: Record<string, number>;
+  battersSeen: string[];
   batter: string | null;
   nonStriker: string | null;
   outs: string[];
@@ -103,6 +105,7 @@ export interface MatchState {
   matchStartDay: number | null;
   clock: { day: number; session: 1 | 2 | 3; minutes: number; note: string } | null;
   teams: [Team, Team];
+  lineupSources: [{ event: number; source: string } | null, { event: number; source: string } | null];
   restrictions: Record<string, { batting: boolean; bowling: boolean }>;
   pendingPenalty: [number, number];
   chasePenalty: number;
