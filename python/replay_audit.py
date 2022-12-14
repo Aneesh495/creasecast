@@ -8,7 +8,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from zipfile import ZipFile
 
-from archive_catalog import CATALOG_PATH, validated_archives
+from archive_catalog import CATALOG_PATH, MAX_MEMBER_BYTES, MEMBER, archive_row, validated_archives
 from io_contract import BUILD, ROOT, digest, git_head, read_json, write_json
 
 
@@ -39,18 +39,29 @@ def run(catalog_path=CATALOG_PATH, compare_replay=True):
         raise ValueError("Catalog source fingerprints differ from the independently checked archives")
     adjudications = Counter()
     totals = Counter()
+    skipped = Counter()
     process = subprocess.Popen(["node", "scripts/replay-audit.mjs"], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                text=True, encoding="utf-8") if compare_replay else nullcontext()
     with process as node:
         try:
             for fmt, archive, _ in sources:
+                pending = {row["id"]: row for row in catalog["matches"] if row["format"] == fmt}
                 with ZipFile(archive) as source:
-                    for row in catalog["matches"]:
-                        if row["format"] != fmt:
+                    for member in source.infolist():
+                        filename = MEMBER.fullmatch(member.filename)
+                        if filename is None:
                             continue
-                        identity = row["id"]
-                        raw_text = source.read(f"{identity}.json")
-                        raw = json.loads(raw_text)
+                        if member.file_size > MAX_MEMBER_BYTES:
+                            skipped[f"{fmt}/oversized"] += 1
+                            continue
+                        identity = int(filename.group(1))
+                        raw = json.loads(source.read(member))
+                        row = archive_row(identity, fmt, raw)
+                        if row is None:
+                            skipped[f"{fmt}/outside replay contract"] += 1
+                            continue
+                        if pending.pop(identity, None) != row:
+                            raise ValueError(f"Catalog omits or alters eligible source match {identity}")
                         innings, terminal = source_totals(raw)
                         adjudications.update(key for key in ("eliminator", "bowl_out") if key in raw["info"]["outcome"])
                         totals["matches"] += 1
@@ -59,6 +70,10 @@ def run(catalog_path=CATALOG_PATH, compare_replay=True):
                         if node:
                             payload = json.dumps({"envelope":{"id":identity,"cricsheet":raw},"innings":innings,"terminal":terminal}, separators=(",", ":"))
                             node.stdin.write(payload + "\n")
+                if pending:
+                    raise ValueError(f"Catalog contains {len(pending)} file identities absent from the {fmt} snapshot")
+            if dict(skipped) != catalog["skipped"]:
+                raise ValueError("Catalog exclusions differ from the pinned archives")
         finally:
             if node:
                 node.stdin.close()

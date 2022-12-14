@@ -641,7 +641,7 @@ function inningsDialog(): void {
   openForm("Innings and clock", select("action","Decision",options) + input("overs","New innings overs (optional)") +
     input("day","Test day",state.clock?.day ?? 1,"number") + input("session","Session",state.clock?.session ?? 1,"number") +
     input("minutes","Minutes remaining",state.clock?.minutes ?? "","number") + input("runs","Penalty runs",5,"number") +
-    select("side","Awarded or replacement team", state.teams.map((team,i) => [String(i),team.name])) +
+    select("side","Team", state.teams.map((team,i) => [String(i),team.name])) +
     select("retirement","Retirement", [["hurt","Retired hurt"],["out","Retired out"],["timed","Timed out"]]) +
     input("player","Player") + input("out","Outgoing player") + input("eleven","Confirmed XI (comma-separated)","","text",true) +
     '<label><input name="batting" type="checkbox" checked> May bat</label><label><input name="bowling" type="checkbox" checked> May bowl</label>' +

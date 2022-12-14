@@ -169,6 +169,20 @@ try {
   await expectText(small,"#notice",/Session imported/);
   checks.push("Mobile scoring, keyboard dismissal, correction, persistence, rain preview, export, import and unavailable forecast.");
   await take(small,"mobile-scorebook");
+  await small.getByRole("button",{name:"Innings and clock",exact:true}).click();
+  await small.getByLabel("Decision",{exact:true}).selectOption("lineup");
+  await small.getByLabel("Team",{exact:true}).selectOption("0");
+  await small.getByLabel("Confirmed XI (comma-separated)",{exact:true}).fill(Array.from({length:11},(_,i)=>`Player ${i+1}`).join(", "));
+  await small.getByLabel("Decision note or source",{exact:true}).fill("Demonstration team sheet");
+  await small.getByRole("button",{name:"Save",exact:true}).click();
+  await small.getByRole("button",{name:"Inspect sources"}).click();
+  await expectText(small,"#dialog-fields",/Demonstration team sheet/);
+  await small.keyboard.press("Escape");
+  await small.getByRole("button",{name:"Previous",exact:true}).click();
+  await small.getByRole("button",{name:"Inspect sources"}).click();
+  await expectText(small,"#dialog-fields",/England XI.*Missing XI/s);
+  await small.keyboard.press("Escape");
+  checks.push("Confirmed lineup becomes visible at its own event and stays absent from earlier positions.");
   assert.deepEqual(consoleErrors,[]);
   await desktop.tracing.stop({path:`${destination}/desktop-trace.zip`});
 } finally {
