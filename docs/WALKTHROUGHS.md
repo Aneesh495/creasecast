@@ -19,3 +19,11 @@ Start an ODI chase in manual mode, record a cut, and inspect the pending status.
 ## Checking a failed evidence claim
 
 Run `make verify EVIDENCE=<path> TRAIN_SOURCE=<research-commit>` from the exact runtime checkout. The verifier compares source files and checks raw forecasts against the held-out population. The diagnostic stores intentionally manipulated copies and the verifier's rejection reasons under its negative-control directory.
+
+## Browse the pinned archive
+
+Run `make archive` and start `make serve`. Under Archive, enter `1505123` and open the match. At the last event the replay shows West Indies winning the Super Over. Searching for `63963` opens a Test from before model calibration, so its in-progress forecast is unavailable. Toggle the category and format filters to browse women's matches. Source licensing and the meaning of the result fields are documented by Cricsheet. [Format](https://cricsheet.org/format/json/) · [Licensing](https://cricsheet.org/licensing/)
+
+## Record a lineup after scoring has started
+
+Open Innings and clock and choose Confirm playing XI. Select the team, enter eleven names and record the team-sheet source. The scorer rejects a roster that contradicts an already named player. Inspect sources before and after that event to check what was known. If a confirmed player is replaced, use Record replacement.

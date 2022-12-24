@@ -71,6 +71,10 @@ try {
 
   if (!rulesOnly) {
     await page.getByRole("button",{name:"Archive",exact:true}).click();
+    await page.locator(".archive-match").filter({hasText:"T20I"}).getByRole("button",{name:"Open replay"}).click();
+    await expectText(page,"#format-label","T20I");
+    await expectText(page,"#source-label","Archived match");
+    await page.getByRole("button",{name:"Archive",exact:true}).click();
     await page.locator(".archive-match").filter({hasText:"Test"}).getByRole("button",{name:"Open replay"}).click();
     await expectText(page,"#format-label","Test");
     await expectText(page,"#forecast-badge","Calibrated archive");
