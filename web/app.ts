@@ -4,6 +4,8 @@ import { dismissals } from "../src/match-types.js";
 import type { Delivery, Event, MatchConfig, MatchState } from "../src/match-types.js";
 import { profiles } from "../src/profiles.js";
 import type { Format, ProfileId, Side } from "../src/profiles.js";
+import { loadBallModel, simulateChase } from "../src/scenario.js";
+import type { BallModel } from "../src/scenario.js";
 import { Session } from "../src/session.js";
 import { importReplay } from "../src/replay.js";
 import type { Position, Replay } from "../src/replay.js";
@@ -31,6 +33,7 @@ let cursor = 0;
 let mode: "score" | "replay" | "audit" = "score";
 let importMode: "session" | "table";
 const models = new Map<Format, Model>();
+const scenarioModels = new Map<Format, BallModel>();
 const archives = new Map<Format, Replay>();
 let audit: Audit | undefined;
 let closeModalFocus: HTMLElement | null = null;
@@ -491,7 +494,11 @@ function compareCuts(): void {
       const balls = parseOvers(input);
       const next = session.preview({type:"cut",limit:balls,end:false,note:"Hypothetical cut"});
       const target = next.target;
-      return `${overs(balls)} overs · ${target ? `target ${target.win}` : "official target needed"}`;
+      const artifact = scenarioModels.get(next.profile.format);
+      const origin = `${overs(balls)} overs · ${target ? `target ${target.win}` : "official target needed"}`;
+      if (!artifact || !target) return origin;
+      const result = simulateChase(positionAt(session, cursor, next), artifact);
+      return `${origin} · simulated chase win ${pc(result.win*100)} · tie ${pc(result.tie*100)} · score ${result.q[0]}–${result.q[2]}`;
     }).join("  |  ");
   };
   const totalOvers = Math.floor((innings.limit ?? 0) / 6);
@@ -500,7 +507,7 @@ function compareCuts(): void {
     input("second","Second total overs",Math.max(before.profile.chaseMinimum/6,totalOvers-2)),
     () => undefined,compute);
   button("confirm").hidden = true;
-  text("dialog-status","Comparison only. Saving remains available in Record rain.");
+  text("dialog-status","The dry simulation assumes play continues to the selected allocation. It uses historical ball outcomes and lacks rain or lineup calibration.");
 }
 
 function inningsDialog(): void {
@@ -612,6 +619,7 @@ async function boot(): Promise<void> {
       fetchJson(`./local/model-${format}.json`).then(value => models.set(format,parseModel(value,format))),
       fetchJson(`./local/replay-${format}.json`).then(value => archives.set(format,importReplay(value))),
     ]),
+    ...(["ODI","T20I"] as const).map(format => fetchJson(`./local/balls-${format}.json`).then(value => scenarioModels.set(format,loadBallModel(value,format)))),
     fetchJson("./local/audit.json").then(value => { audit = value as Audit; }),
   ]);
   try {
