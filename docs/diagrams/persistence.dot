@@ -1,0 +1,19 @@
+digraph "persistence" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Session persistence", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Append or revise"];
+  n1 [label="Validate affected suffix"];
+  n2 [label="Previous state intact"];
+  n3 [label="Commit revision"];
+  n4 [label="Local storage"];
+  n5 [label="Portable JSON"];
+  n6 [label="Reopen and replay"];
+  n0 -> n1 [label="transaction"];
+  n1 -> n2 [label="rule failure"];
+  n1 -> n3 [label="valid"];
+  n3 -> n4 [label="same browser"];
+  n3 -> n5 [label="export"];
+  n4 -> n6 [label="load"];
+  n5 -> n6 [label="import"];
+}

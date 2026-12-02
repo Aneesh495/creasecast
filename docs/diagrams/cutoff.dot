@@ -1,0 +1,16 @@
+digraph "cutoff" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Data cutoffs", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Match start"];
+  n1 [label="Ten-day archive lag"];
+  n2 [label="Eligible past features"];
+  n3 [label="Training before 2022"];
+  n4 [label="Calibration 2022–23"];
+  n5 [label="Evaluation from 2024"];
+  n0 -> n1 [label="whole-match group"];
+  n1 -> n2 [label="earlier match only"];
+  n2 -> n3 [label="rolling train prior"];
+  n3 -> n4 [label="freeze priors and model"];
+  n4 -> n5 [label="freeze calibration"];
+}

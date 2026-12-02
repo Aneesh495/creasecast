@@ -1,3 +1,32 @@
 # CreaseCast
 
-A cricket scorekeeper and forecasting lab for Tests, ODIs and T20Is. The project is under active development. See [build status](docs/BUILD_STATUS.md) for verified capabilities.
+A local cricket scorebook and forecasting workbench for Tests, ODIs and T20Is. Record deliveries, correct the timeline, work through rain cuts and replay archived matches.
+
+![CreaseCast rain ledger](docs/media/rain-ledger.png)
+
+## Run locally
+
+```sh
+make bootstrap
+make rules
+make serve
+```
+
+Open [the local scorebook](http://127.0.0.1:8072). Node 24, Python 3.14, Make and Poppler are required. `make rules` acquires the pinned ICC references, authenticates the Standard Edition and prepares its local resource grid. The grid stays local. The browser can also import prepared grid JSON.
+
+The preview release includes the trained models, calibration report and three archive replays. To build those locally, use [reproducibility instructions](docs/REPRODUCIBILITY.md). Cricsheet and its contributors provide the historical match data under [ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/).
+
+## Verified example
+
+Run `make dls-demo` to reproduce ICC example 4. Consecutive cuts produce targets of 218 and 209. At 154/6 after 30.2 overs, the stopped-game par is 159. The first batting side wins by five. [ICC methodology](https://images.icc-cricket.com/image/upload/prd/orlbya4cqyhqaceje3b2.pdf)
+
+The research campaign covers 66 fits over 3.96 million source deliveries and three calendar windows. The original temporal candidate beat the frozen linear comparison across all three formats. A nonlinear state/form alternative did better in Tests and ODIs. [Measured results](docs/RESULTS.md)
+
+## Project notes
+
+- [Architecture and diagrams](docs/ARCHITECTURE.md)
+- [Walkthroughs](docs/WALKTHROUGHS.md)
+- [Experiment protocol](docs/EXPERIMENT_PLAN.md)
+- [Build status](docs/BUILD_STATUS.md)
+
+The preview implements standard men's profiles from October 2026. The research uses archived men's internationals and a proxy for the Test clock. Revised chase forecasts require reliable revision timing. Match officials' Professional Edition outputs can be entered with attribution.

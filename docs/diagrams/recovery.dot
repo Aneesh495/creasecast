@@ -1,0 +1,17 @@
+digraph "recovery" {
+  graph [rankdir=LR, bgcolor="#fffefd", pad=".25", fontname="Helvetica", label="Bounded execution and recovery", labelloc=t];
+  node [shape=box, style="rounded,filled", color="#547466", fillcolor="#edf3ea", fontname="Helvetica", fontcolor="#17362a"];
+  edge [color="#557263", fontname="Helvetica", fontsize=10, fontcolor="#263f35"];
+  n0 [label="Disk budget"];
+  n1 [label="One NumPy worker"];
+  n2 [label="Atomic run files"];
+  n3 [label="Completed runs"];
+  n4 [label="Failure log"];
+  n5 [label="Resume matching run identity"];
+  n0 -> n1 [label="space reserved"];
+  n1 -> n2 [label="one model at a time"];
+  n2 -> n3 [label="evaluation and weights"];
+  n1 -> n4 [label="failure retains output"];
+  n4 -> n5 [label="same data and commit"];
+  n3 -> n5 [label="skip complete runs"];
+}
