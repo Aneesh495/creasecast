@@ -51,6 +51,7 @@ export type Event = Delivery
   | { type: "penalty"; side: Side; runs: number; note: string }
   | { type: "retire"; kind: "retired out" | "retired hurt" | "timed out"; player: string }
   | { type: "return"; player: string }
+  | { type: "bowlerChange"; reason: string }
   | { type: "replacement"; side: Side; out: string; player: string; batting: boolean; bowling: boolean; note: string };
 
 export type CloseReason = "all out" | "allocation" | "declared" | "forfeited" | "target" | "interrupted";
@@ -71,7 +72,9 @@ export interface Innings {
   bowling: Record<string, number>;
   bowler: string | null;
   overBowler: string | null;
-  previousOver: string | null;
+  previousOverBowlers: string[];
+  overBowlers: string[];
+  oversCharged: Record<string, number>;
   batter: string | null;
   nonStriker: string | null;
   outs: string[];

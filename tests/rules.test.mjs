@@ -100,3 +100,22 @@ test("edits are transactional and recover identical prefixes", () => {
   assert.equal(s.current.innings[0].runs,3);
   assert.deepEqual(Session.open(s.export()).current,s.current);
 });
+
+test("ICC fielding phases update immediately after a mid-over cut", async () => {
+  const {fieldingPhase} = await import("../build/site/src/fielding.js");
+  assert.deepEqual(fieldingPhase("ODI",192,51),{name:"Powerplay 2",maxOutside:4,endsAt:156});
+  assert.deepEqual(fieldingPhase("ODI",132,113),{name:"Powerplay 3",maxOutside:5,endsAt:132});
+  assert.deepEqual(fieldingPhase("T20I",42,12),{name:"Powerplay",maxOutside:2,endsAt:13});
+  assert.equal(fieldingPhase("T20I",42,13).maxOutside,5);
+});
+
+test("a split over is charged to both bowlers and restricts the next over", () => {
+  const s = new Session(config());
+  add(s,{type:"start"});
+  add(s,{type:"delivery",bat:0,bowler:"First"});
+  assert.throws(() => add(s,{type:"delivery",bat:0,bowler:"Relief"}),/mid-over/);
+  add(s,{type:"bowlerChange",reason:"Umpire authorized replacement"});
+  for (let i=0;i<5;i++) add(s,{type:"delivery",bat:0,bowler:"Relief"});
+  assert.deepEqual(s.current.innings[0].oversCharged,{First:1,Relief:1});
+  assert.throws(() => add(s,{type:"delivery",bat:0,bowler:"First"}),/consecutive/);
+});

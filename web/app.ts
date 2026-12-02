@@ -1,3 +1,4 @@
+import { fieldingPhase } from "../src/fielding.js";
 import { active } from "../src/match.js";
 import { dismissals } from "../src/match-types.js";
 import type { Delivery, Event, MatchConfig, MatchState } from "../src/match-types.js";
@@ -103,6 +104,7 @@ function describeEvent(event: Event): string {
     case "tiebreakUnavailable": return `Super Over unavailable · ${event.reason}`;
     case "penalty": return `${event.runs} penalty runs · ${event.note}`;
     case "retire": return `${event.player} ${event.kind}`;
+    case "bowlerChange": return `Bowler changed · ${event.reason}`;
     case "return": return `${event.player} returned`;
     case "replacement": return `${event.player} replaced ${event.out}`;
   }
@@ -218,7 +220,8 @@ function renderScore(): void {
   text("match-context", state?.clock ? `Day ${state.clock.day}, session ${state.clock.session} · ${state.clock.minutes} min left` :
     replay ? replay.date : state?.config.competition ?? "");
   text("match-venue", replay ? replay.venue : state?.config.venue ?? "");
-  text("match-players", [position.batter, position.bowler].filter(Boolean).join(" · "));
+  const phase = !innings?.superOver && fieldingPhase(position.format, position.limit, position.balls);
+  text("match-players", [position.batter, position.bowler, phase ? `${phase.name} · ${phase.maxOutside} outside` : null].filter(Boolean).join(" · "));
   el("controls").hidden = !!replay;
   for (const key of document.querySelectorAll<HTMLButtonElement>("[data-bat]")) key.disabled = !scoring;
   button("ball-editor").disabled = !scoring;
@@ -445,7 +448,7 @@ function inningsDialog(): void {
   if (test) options.push(["clock","Set Test clock"]);
   if (state.waiting === "super-over" || active(state)?.superOver) options.push(["tiebreakUnavailable","Super Over unavailable"]);
   else options.push(["stop",test ? "End scheduled play" : "End match"]);
-  if (state.waiting === "play") options.push(["penalty","Award penalty runs"],["retire","Record retirement"],["return","Record batter return"]);
+  if (state.waiting === "play") options.push(["penalty","Award penalty runs"],["bowlerChange","Change unavailable bowler"],["retire","Record retirement"],["return","Record batter return"]);
   options.push(["replacement","Record replacement"]);
   const parse = (data: FormData): Event => {
     const action = get(data,"action");
@@ -457,10 +460,10 @@ function inningsDialog(): void {
       case "declared": case "forfeited": return {type:"close",reason:action};
       case "clock": return {type:"clock",day:num(data,"day"),session:num(data,"session") as 1|2|3,minutes:num(data,"minutes"),note};
       case "followOn": return {type:"followOn"};
-      case "tiebreakUnavailable": case "stop": return {type:action,reason:note};
+      case "bowlerChange": case "tiebreakUnavailable": case "stop": return {type:action,reason:note};
       case "penalty": return {type:"penalty",side,runs:num(data,"runs"),note};
       case "retire": return {type:"retire",kind:get(data,"retirement") === "hurt" ? "retired hurt" : get(data,"retirement") === "out" ? "retired out" : "timed out",player};
-      case "return": return {type:"return",player};
+    case "return": return {type:"return",player};
       default: return {type:"replacement",side,out:get(data,"out"),player,batting:data.has("batting"),bowling:data.has("bowling"),note};
     }
   };
