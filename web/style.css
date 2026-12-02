@@ -105,3 +105,16 @@ dialog::backdrop { background:#0b201acc; }
   .button { padding:.4rem .58rem; }
   .field-grid { grid-template-columns:1fr; }
 }
+
+.archive-library { margin-top:24px; border-top:1px solid var(--rule); padding-top:18px; }
+.archive-library h3 { margin:0 0 14px; }
+.archive-filters { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; }
+#archive-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; }
+.archive-result { display:grid; align-content:start; gap:6px; border:1px solid var(--rule); border-radius:10px; padding:13px; }
+.archive-result h4,.archive-result p { margin:0; }
+.archive-result .button { justify-self:start; margin-top:5px; }
+.archive-pagination { margin-top:16px; }
+@media (max-width:620px) {
+  .archive-filters { grid-template-columns:1fr 1fr; }
+  .archive-filters > :first-child { grid-column:1/-1; }
+}
