@@ -1,5 +1,5 @@
 import type { Delivery, Dismissal, Extras } from "./match-types.js";
-import type { Format, Side } from "./profiles.js";
+import type { Category, Format, Side } from "./profiles.js";
 import { integer, label, requireRule } from "./units.js";
 
 interface SourceDelivery {
@@ -44,6 +44,8 @@ interface Archive {
 
 export interface Position {
   format: Format;
+  category?: Category;
+  matchDate?: string;
   names: [string, string];
   venue: string;
   inning: number;
@@ -98,6 +100,7 @@ export function importReplay(value: unknown): Replay {
     "archive", "The archive is missing match identity fields.");
   const format = formats[info.match_type];
   const teams: [string, string] = [label(info.teams[0], "Team A"), label(info.teams[1], "Team B")];
+  const category = info.gender === "female" ? "women" : "men";
   const venue = info.venue ?? "Unknown venue";
   const limit = format === "Test" ? 2700 : integer(info.overs ?? (format === "ODI" ? 50 : 20), "Start overs", 1, 50) * 6;
   const adjusted = Boolean(info.outcome?.method) || doc.innings.some(inn => !inn.super_over && inn.target && inn.target.overs !== limit / 6);
@@ -115,9 +118,9 @@ export function importReplay(value: unknown): Replay {
       : info.gender !== "male" ? "The fitted cohort is men's internationals."
       : undefined;
     let target: number | null = null;
-    if (!unsupported) {
+    if (!innings.super_over) {
       if (format === "Test" && complete[opposing] === 2) target = totals[opposing]! - totals[side]! + 1;
-      else if (format !== "Test" && ordinal === 1) target = totals[opposing]! + 1;
+      else if (format !== "Test" && ordinal === 1 && !adjusted) target = totals[opposing]! + 1;
     }
     let runs = integer(innings.penalty_runs?.pre ?? 0, "Pre-innings penalties", 0, 999);
     let wickets = 0;
@@ -127,7 +130,7 @@ export function importReplay(value: unknown): Replay {
     let partner: string | null = null;
     let bowler: string | null = null;
     const snapshot = (): Position => ({
-      format, names: teams, venue, inning: ordinal + 1, side, runs, wickets, balls, limit,
+      format, category, matchDate: info.dates[0]!, names: teams, venue, inning: ordinal + 1, side, runs, wickets, balls, limit,
       target, lead: totals[side]! + runs - totals[opposing]!, elapsed,
       recent: recent.slice(), batter, partner, bowler, ...(unsupported ? { unsupported } : {}),
     });

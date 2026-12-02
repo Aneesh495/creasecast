@@ -46,6 +46,8 @@ export function newMatch(config: MatchConfig): MatchState {
   }
   requireRule(config.method === "standard" || config.method === "manual", "method", "Unknown interruption method.");
   requireRule(config.rating === "full-member" || config.rating === "other-icc", "g50", "Unknown G50 class.");
+  requireRule(config.method !== "standard" || rules.category !== "women" || config.rating === "other-icc",
+    "g50", "The ICC Standard Edition uses G50 = 200 for women’s internationals.");
   requireRule(config.source && ["manual", "worked-example", "archive"].includes(config.source.kind), "source", "Unknown scoring source.");
   label(config.source.reference, "source reference", 500);
   return {
@@ -362,6 +364,7 @@ export function advance(previous: MatchState, event: Event, lookup?: ResourceLoo
     }
     case "close":
       requireRule(state.profile.format === "Test" && state.waiting === "play" && innings, "close", "Only an active Test innings can be declared or forfeited.");
+      requireRule(state.innings.length < 4, "close", "The final Test innings cannot be declared or forfeited.");
       requireRule(event.reason === "declared" || (event.reason === "forfeited" && innings.attempts === 0 && innings.wickets === 0),
         "close", "Forfeit before any play or declare a Test innings.");
       finish(state, innings, event.reason);
