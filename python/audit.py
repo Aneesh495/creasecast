@@ -82,6 +82,7 @@ def run_audit(campaign, corpus, expected_source):
         check(declared["corpus"]["partition_sha256"][partition_path.name] == digest(partition_path), "Held-out partition changed")
         truth = load_raw(partition_path)
         match_records = {}
+        calibration = None
         fmt_runs = declared["runs"][fmt]
         for run_id, entry in fmt_runs.items():
             run = campaign / run_id
@@ -98,6 +99,19 @@ def run_audit(campaign, corpus, expected_source):
             for key, value in summary.items():
                 close(float(value), entry["summary"][key], f"{fmt}/{run_id}/{key}")
             match_records[run_id] = (summary, groups)
+            if run_id == f"{fmt}-temporal-19":
+                calibration = []
+                for j in range(5):
+                    rows = []
+                    for bin_number in range(10):
+                        selected = (np.minimum(9, (raw["p"][:, j] * 10).astype(int)) == bin_number)
+                        count = int(np.sum(selected))
+                        if count:
+                            rows.append({"bin":bin_number, "count":count,
+                                         "mean_probability":float(sum(raw["p"][selected, j]) / count),
+                                         "actual_rate":float(sum(raw["y"][selected] == j) / count)})
+                    calibration.append(rows)
+
         strong_id = f"{fmt}-state-only-19"
         exact_id = f"{fmt}-temporal-19"
         candidate, candidate_groups = match_records[exact_id]
@@ -107,6 +121,7 @@ def run_audit(campaign, corpus, expected_source):
             "candidate": candidate, "baseline": baseline, "improvement": delta, "lower": lower, "upper": upper,
             "pass": delta <= -protocol["practical_improvement"] and upper < 0,
             "seed_brier": {str(seed): match_records[f"{fmt}-temporal-{seed}"][0]["brier"] for seed in protocol["seeds"]},
+            "reliability": calibration,
             "model": read_json(campaign / exact_id / "model.json")["identity"],
         }
         independently[fmt] = {run_id: summary for run_id, (summary, _) in match_records.items()}
