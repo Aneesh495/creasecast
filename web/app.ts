@@ -201,7 +201,7 @@ function drawRain(state: MatchState | undefined, p: Position): void {
     replay ? "Archived target revisions appear only when their timing is available." :
       lookup && state?.config.method === "standard" ? "ICC Standard Edition · 2002 resource table" : "Enter the match officials’ revised target or stopped-game par.");
   button("compare").hidden = !show || !state || !innings || innings.superOver || state.innings.length !== 2;
-  button("compare").disabled = !state || !!state.outcome || cursor !== session.count || state.waiting !== "play";
+  button("compare").disabled = !state || !!state.outcome || state.waiting !== "play";
   text("target", show ? (state?.target?.win ?? p.target ?? "–") : "–");
   text("stopped-par", state?.stoppedPar?.par ?? "–");
   const calculation = state?.stoppedPar?.calculation ?? state?.target?.calculation;
@@ -456,7 +456,10 @@ function rainDialog(existing?: Extract<Event, {type:"cut"}>): void {
     [["cut","Reduce allocated overs"],["stop","Stop innings"], ...(!existing ? [["official","Enter official target"]] as [string,string][] : [])];
   const parse = (data: FormData): Event => {
     const reason = get(data,"reason");
-    if (get(data,"action") === "official") return {type:"official",value:num(data,"value"),purpose:stopped ? "stopped-par" : "target",source:reason};
+    if (get(data,"action") === "official") {
+      requireRule(get(data,"value") !== "", "official", "Enter the official figure in runs.");
+      return {type:"official",value:num(data,"value"),purpose:stopped ? "stopped-par" : "target",source:reason};
+    }
     if (get(data,"action") === "stop") return {type:"cut",limit:innings.balls,end:true,note:reason};
     return {type:"cut",limit:parseOvers(get(data,"overs")),end:false,note:reason};
   };
@@ -479,7 +482,8 @@ function rainDialog(existing?: Extract<Event, {type:"cut"}>): void {
       const start = active(next);
       const current = next.stoppedPar ?? next.target;
       return [start?.limit !== null && start?.limit !== undefined ? `${overs(start.limit)} allocated overs` : "",
-        !current ? `Awaiting ${next.waiting === "stopped-par" ? "stopped-game par" : "official target"}` : `Target ${current.win}, par ${current.par}`].join(" · ");
+        current ? `Target ${current.win}, par ${current.par}` : next.waiting === "stopped-par" ? "Awaiting stopped-game par"
+          : next.waiting === "target" ? "Awaiting official target" : ""].join(" · ");
     });
   showFields({cut:["overs","reason","revision"],stop:["reason","revision"],official:["value","reason"]});
 }
@@ -498,13 +502,13 @@ function showFields(fieldsByAction: Record<string, string[]>): void {
 }
 
 function compareCuts(): void {
-  const before = session.current;
+  const before = session.frame(cursor);
   const innings = active(before)!;
   const compute = (data: FormData): string => {
     const variants = [get(data,"first"),get(data,"second")];
     return variants.map(input => {
       const balls = parseOvers(input);
-      const next = session.preview({type:"cut",limit:balls,end:false,note:"Hypothetical cut"});
+      const next = session.previewAt(cursor,{type:"cut",limit:balls,end:false,note:"Hypothetical cut"});
       const target = next.target;
       const artifact = scenarioModels.get(next.profile.format);
       const origin = `${overs(balls)} overs · ${target ? `target ${target.win}` : "official target needed"}`;
@@ -543,7 +547,9 @@ function inningsDialog(): void {
     switch (action) {
       case "start": return {type:"start",...(get(data,"overs") ? {limit:parseOvers(get(data,"overs"))} : {})};
       case "declared": case "forfeited": return {type:"close",reason:action};
-      case "clock": return {type:"clock",day:num(data,"day"),session:num(data,"session") as 1|2|3,minutes:num(data,"minutes"),note};
+      case "clock":
+        requireRule(get(data,"minutes") !== "", "clock", "Enter the estimated minutes remaining.");
+        return {type:"clock",day:num(data,"day"),session:num(data,"session") as 1|2|3,minutes:num(data,"minutes"),note};
       case "followOn": return {type:"followOn"};
       case "reserve": case "bowlerChange": case "tiebreakUnavailable": case "stop": return {type:action,reason:note};
       case "penalty": return {type:"penalty",side,runs:num(data,"runs"),note};
