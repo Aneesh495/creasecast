@@ -67,7 +67,7 @@ docs:
 	$(PYTHON) scripts/check_docs.py
 
 acceptance:
-	$(THREADS) $(PYTHON) python/acceptance.py run --profile "$(PROFILE)" --id "$(RUN_ID)" --campaign "$(CAMPAIGN)" --corpus "$(CORPUS)" --training-source "$(TRAIN_SOURCE)"
+	$(THREADS) $(PYTHON) python/acceptance.py run --profile "$(PROFILE)" --id "$(RUN_ID)" --campaign "$(CAMPAIGN)" --corpus "$(CORPUS)" --replays "$(REPLAYS)" --training-source "$(TRAIN_SOURCE)"
 
 verify:
 	$(THREADS) $(PYTHON) python/acceptance.py verify "$(EVIDENCE)" --training-source "$(TRAIN_SOURCE)"
