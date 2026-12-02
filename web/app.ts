@@ -182,10 +182,14 @@ function drawRain(state: MatchState | undefined, p: Position): void {
   const innings = state && active(state);
   el("rain-ledger").replaceChildren();
   const show = p.format !== "Test";
+  text("rain-title", show ? "Rain & targets" : "Test conditions");
+  el("target-grid").hidden = !show;
+  el("import-table").hidden = !show;
+  el("demo").hidden = !show;
   button("rain-action").hidden = !show || !state || active(state)?.superOver === true;
   button("rain-action").disabled = !state || cursor !== session.count || !!state.outcome
     || !["target", "stopped-par", "play"].includes(state.waiting);
-  text("rain-description", !show ? "Tests use scheduled time, sessions and aggregate leads." :
+  text("rain-description", !show ? `Tests use scheduled time and aggregate scores. ${p.names[p.side]} ${p.lead >= 0 ? "lead by" : "trail by"} ${Math.abs(p.lead)} runs.` :
     replay ? "Archived target revisions appear only when their timing is available." :
       lookup && state?.config.method === "standard" ? "ICC Standard Edition · 2002 resource table" : "Enter the match officials’ revised target or stopped-game par.");
   text("target", show ? (state?.target?.win ?? p.target ?? "–") : "–");
@@ -313,7 +317,7 @@ const attr = (value: unknown): string => String(value ?? "").replace(/[&<>"']/g,
 const input = (id: string, caption: string, value: unknown = "", type = "text", wide = false): string =>
   `<label class="field ${wide ? "wide" : ""}">${caption}<input name="${id}" type="${type}" value="${attr(value)}" autocomplete="off"></label>`;
 const select = (name: string, caption: string, options: [string, string][], selected?: string): string =>
-  `<label class="field">${caption}<select name="${name}">${options.map(([id, label]) =>
+  `<label class="field">${caption}<select name="${name}" aria-label="${attr(caption)}">${options.map(([id, label]) =>
     `<option value="${attr(id)}"${id === selected ? " selected" : ""}>${attr(label)}</option>`).join("")}</select></label>`;
 const get = (data: FormData, key: string): string => String(data.get(key) ?? "").trim();
 const num = (data: FormData, key: string): number => Number(get(data, key));
@@ -463,7 +467,7 @@ function inningsDialog(): void {
       case "bowlerChange": case "tiebreakUnavailable": case "stop": return {type:action,reason:note};
       case "penalty": return {type:"penalty",side,runs:num(data,"runs"),note};
       case "retire": return {type:"retire",kind:get(data,"retirement") === "hurt" ? "retired hurt" : get(data,"retirement") === "out" ? "retired out" : "timed out",player};
-    case "return": return {type:"return",player};
+      case "return": return {type:"return",player};
       default: return {type:"replacement",side,out:get(data,"out"),player,batting:data.has("batting"),bowling:data.has("bowling"),note};
     }
   };
