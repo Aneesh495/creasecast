@@ -10,6 +10,7 @@ make rules
 make ingest
 make train RUN_ID=cc-chronology-v2
 make calibrate TRAIN_SOURCE="$(git rev-parse HEAD)"
+python3 python/ball_model.py
 make demo
 make browser
 ```
@@ -39,3 +40,9 @@ make verify EVIDENCE=build/evidence/local-check TRAIN_SOURCE=<training-sha>
 | AUDIT.json | Raw-derived summary and match-cluster uncertainty |
 | MANIFEST.json | Evidence file digests |
 | ACCEPTANCE.json | Scope, completed checks and pending gates |
+
+## Preview archives
+
+The web archive runs on a local static server and contains the chosen deployment models plus three sourced replays. The research archive holds the diagnostic evidence, corpus partitions, original fit matrix and the supplementary transfer results. The Cricsheet snapshot archive retains the original input ZIPs and their embedded notices.
+
+Extract the research and Cricsheet bundles into the exact runtime commit to reverify the diagnostic. Extract the web bundle into a separate local directory. Open it through a local HTTP server and import a prepared ICC grid from `make rules` if you want Standard Edition calculations.
