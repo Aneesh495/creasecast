@@ -12,7 +12,7 @@ import numpy as np
 
 from io_contract import BUILD, LOCAL, ROOT, budget, digest, read_json, write_json
 
-FORMATS = {"Test": "Test", "ODI": "ODI", "IT20": "T20I"}
+FORMATS = {"Test": "Test", "ODI": "ODI", "T20": "T20I"}
 LIMITS = {"Test": 2700, "ODI": 300, "T20I": 120}
 FEATURES = [
     "inn", "batting_b", "runs", "wickets", "used", "left", "target_known",
@@ -92,9 +92,9 @@ class History:
     def dump(self, fmt):
         return {
             "ratings": {name: val for (kind, name), val in self.ratings.items() if fmt == kind},
-            "batting": {name: val for (kind, name), val in self.batting.items() if fmt == kind and val[1] >= 15},
-            "bowling": {name: val for (kind, name), val in self.bowling.items() if fmt == kind and val[1] >= 15},
-            "venues": {name: val for (kind, name), val in self.venues.items() if fmt == kind and val[1] >= 60},
+            "batting": {name: val for (kind, name), val in self.batting.items() if fmt == kind},
+            "bowling": {name: val for (kind, name), val in self.bowling.items() if fmt == kind},
+            "venues": {name: val for (kind, name), val in self.venues.items() if fmt == kind},
         }
 
 
@@ -231,6 +231,9 @@ def main():
         date, finish = (dt.date.fromisoformat(info["dates"][index]) for index in [0, -1])
         records.append((date, identity, fmt, finish, winner, archive, entry))
     records.sort(key=lambda row: row[:2])
+    for fmt in LIMITS:
+        if not any(row[2] == fmt and row[0] >= second_cut for row in records):
+            raise ValueError(f"No evaluation dates for {fmt}; verify official archive format and eligibility.")
     if len({identity for _, identity, *_ in records}) != len(records):
         raise ValueError("Match identities are not distinct")
     all_rows = defaultdict(list)

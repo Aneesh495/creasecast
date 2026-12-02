@@ -31,7 +31,7 @@ interface Archive {
       teams: [string, string];
       venue?: string;
       team_type: string;
-      match_type: "Test" | "ODI" | "IT20";
+      match_type: "Test" | "ODI" | "T20";
       balls_per_over: number;
       gender: string;
       overs?: number;
@@ -82,7 +82,7 @@ export interface Replay {
   frames: ReplayEvent[];
 }
 
-const formats = { Test: "Test", ODI: "ODI", IT20: "T20I" } as const;
+const formats = { Test: "Test", ODI: "ODI", T20: "T20I" } as const;
 
 export function importReplay(value: unknown): Replay {
   requireRule(value && typeof value === "object", "archive", "Enter a CreaseCast archive envelope.");
