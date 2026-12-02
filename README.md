@@ -14,7 +14,7 @@ make serve
 
 Open [the local scorebook](http://127.0.0.1:8072). Node 24, Python 3.14, Make and Poppler are required. `make rules` acquires the pinned ICC references, authenticates the Standard Edition and prepares its local resource grid. The grid stays local. The browser can also import prepared grid JSON.
 
-The preview release includes the trained models, calibration report and three archive replays. To build those locally, use [reproducibility instructions](docs/REPRODUCIBILITY.md). Cricsheet and its contributors provide the historical match data under [ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/).
+The portable web release includes the trained models, calibration report and three bundled replays. Run `make archive` before `make serve` in the checkout to browse all 10,088 pinned matches. To build those locally, use [reproducibility instructions](docs/REPRODUCIBILITY.md). Cricsheet and its contributors provide the historical match data under [ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/).
 
 ## Verified example
 
@@ -29,4 +29,4 @@ The research campaign covers 66 fits over 3.96 million source deliveries and thr
 - [Experiment protocol](docs/EXPERIMENT_PLAN.md)
 - [Build status](docs/BUILD_STATUS.md)
 
-The preview implements standard men's profiles from October 2026, that season's World Test Championship league and the 2026 men's T20 World Cup. The research uses archived men's internationals and a proxy for the Test clock. Revised chase forecasts require reliable revision timing. Match officials' Professional Edition outputs can be entered with attribution.
+The preview implements standard men's and women's profiles from October 2026, that season's World Test Championship league and the 2026 men's T20 World Cup. [Supported playing conditions](docs/PLAYING_CONDITIONS.md) The research uses archived men's internationals and a proxy for the Test clock. Revised chase forecasts require reliable revision timing. Match officials' Professional Edition outputs can be entered with attribution.

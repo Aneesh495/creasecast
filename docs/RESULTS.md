@@ -25,3 +25,15 @@ The Test model receives played balls as its time proxy. Weather, delayed scoring
 A supplementary campaign used the same chronology but omitted all team, player and venue priors. It fit three pooled seeds, three leave-one-format-out models and one neural and linear pair per country holdout. The fixed holdout countries were Australia, England and India. Training and calibration excluded every match involving any of the three. The match-weighted Brier deltas ranged from -0.13911 for Tests (69 test matches) to -0.02622 for T20Is (161 matches). The T20I confidence interval crossed zero. The raw pooled and format-transfer comparisons are shipped in the research bundle. These exploratory results do not change the deployment checkpoint or the main comparison threshold.
 
 The dry chase comparison uses measured joint legality, scoring and wicket frequencies from 936,214 ODI and 255,059 T20I attempts. It samples fresh events within the selected allocation, updates balls and wickets, and stops at the target, at all out, or when no legal balls remain. The simulation is scenario-conditional. The calibrated outcome model continues to withhold estimates for rain timings outside its training support.
+
+## Archived result correction and replay audit
+
+Version 3 maps an explicitly awarded Super Over or bowl-out winner to the overall win class. The pinned dataset contains 56 eliminator results and two bowl-outs. The complete replay audit independently checked 10,088 matches, 21,717 innings and 4,843,592 delivery attempts. The audit compares runs, legal balls, wickets and terminal outcomes with the published source bytes. It can reproduce totals and the original order of recorded deliveries. Inferred Test-session boundaries are outside that evidence.
+
+The corrected 66-fit campaign uses the same evaluation dates and model choices as v2. Tests still have the same outcome labels. The temporal model still trails the nonlinear state/form alternative in Tests and ODIs.
+
+| Format | Model Brier | Linear state Brier | Nonlinear state/form Brier | Score-band coverage |
+| --- | ---: | ---: | ---: | ---: |
+| Test | 0.41819 | 0.56807 | 0.40042 | 78.67% |
+| ODI | 0.41000 | 0.50365 | 0.40848 | 80.56% |
+| T20I | 0.36164 | 0.42926 | 0.36466 | 77.99% |
