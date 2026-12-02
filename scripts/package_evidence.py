@@ -56,7 +56,8 @@ for directory in [evidence, (evidence / locations["campaign"]).resolve(), (evide
     if not directory.exists():
         continue
     research_items.extend((f, str(f.relative_to(ROOT))) for f in sorted(directory.rglob("*")) if f.is_file())
-research = pack("creasecast-research-v2.zip", research_items)
+campaign_id = Path(locations["campaign"]).name
+research = pack(f"creasecast-research-{campaign_id.rsplit('-',1)[-1]}.zip", research_items)
 manifest = read_json(ROOT / "references/sources.json")
 archives = []
 for name, identity in manifest["archives"].items():

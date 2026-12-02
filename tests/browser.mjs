@@ -12,10 +12,11 @@ async function availablePort() {
   return port;
 }
 
+const rulesOnly = process.argv.includes("--rules-only");
 const destination = process.env.CREASECAST_BROWSER_OUT ?? "build/browser";
 await mkdir(destination,{recursive:true});
 const port = await availablePort();
-const server = spawn(process.env.PYTHON ?? "python3",["-m","http.server",String(port),"--bind","127.0.0.1","--directory","build/site"],{stdio:"ignore"});
+const server = spawn(process.env.PYTHON ?? "python3",["python/serve.py","--port",String(port),"--host","127.0.0.1"],{stdio:"ignore"});
 const origin = `http://127.0.0.1:${port}`;
 const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 let executablePath = process.env.CHROME_BIN;
@@ -51,12 +52,14 @@ try {
   await expectText(page,"#target","218");
   await expectText(page,"#score","40/1");
   await take(page,"rain-first-cut");
-  await page.getByRole("button",{name:"Compare cuts",exact:true}).click();
-  await page.getByRole("button",{name:"Preview",exact:true}).click();
-  await expectText(page,"#dialog-status",/simulated chase win/);
-  await take(page,"dry-scenarios");
-  await page.keyboard.press("Escape");
-  await expectText(page,"#target","218");
+  if (!rulesOnly) {
+    await page.getByRole("button",{name:"Compare cuts",exact:true}).click();
+    await page.getByRole("button",{name:"Preview",exact:true}).click();
+    await expectText(page,"#dialog-status",/simulated chase win/);
+    await take(page,"dry-scenarios");
+    await page.keyboard.press("Escape");
+    await expectText(page,"#target","218");
+  }
   await page.locator("#cursor").evaluate(element => {element.value="436";element.dispatchEvent(new Event("input",{bubbles:true}));});
   await expectText(page,"#target","209");
   await page.getByRole("button",{name:"Latest",exact:true}).click();
@@ -66,24 +69,57 @@ try {
   await take(page,"rain-outcome");
   checks.push("Browser arithmetic matched 218, 209 and 159, with recorded result separated from the model.");
 
-  await page.getByRole("button",{name:"Archive",exact:true}).click();
-  await page.locator(".archive-match").filter({hasText:"Test"}).getByRole("button",{name:"Open replay"}).click();
-  await expectText(page,"#format-label","Test");
-  await expectText(page,"#forecast-badge","Calibrated archive");
-  assert.equal(await page.locator("meter[aria-label='Draw']").count(),1);
-  assert.ok(Number(await page.locator("meter[aria-label='Draw']").getAttribute("value")) > 0);
-  await take(page,"test-replay");
-  await page.getByRole("button",{name:"Inspect sources"}).click();
-  await expectText(page,"#dialog-fields",/Test-temporal-19/);
-  await page.keyboard.press("Escape");
-  await page.getByRole("button",{name:"Latest",exact:true}).click();
-  await expectText(page,"#score-status","draw");
-  await expectText(page,"#forecast-badge","Observed result");
-  assert.equal(Number(await page.locator("meter[aria-label='Draw']").getAttribute("value")),1);
-  checks.push("Archived Test replay displayed a calibrated draw probability and then the observed draw.");
-  await page.getByRole("button",{name:"Calibration",exact:true}).click();
-  await expectText(page,"#audit-content",/66 evaluated fits/);
-  await take(page,"calibration");
+  if (!rulesOnly) {
+    await page.getByRole("button",{name:"Archive",exact:true}).click();
+    await page.locator(".archive-match").filter({hasText:"Test"}).getByRole("button",{name:"Open replay"}).click();
+    await expectText(page,"#format-label","Test");
+    await expectText(page,"#forecast-badge","Calibrated archive");
+    assert.equal(await page.locator("meter[aria-label='Draw']").count(),1);
+    assert.ok(Number(await page.locator("meter[aria-label='Draw']").getAttribute("value")) > 0);
+    await take(page,"test-replay");
+    await page.getByRole("button",{name:"Inspect sources"}).click();
+    await expectText(page,"#dialog-fields",/Test-temporal-19/);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button",{name:"Latest",exact:true}).click();
+    await expectText(page,"#score-status","draw");
+    await expectText(page,"#forecast-badge","Observed result");
+    assert.equal(Number(await page.locator("meter[aria-label='Draw']").getAttribute("value")),1);
+    checks.push("Archived Test replay displayed a calibrated draw probability and then the observed draw.");
+    await page.getByRole("button",{name:"Calibration",exact:true}).click();
+    await expectText(page,"#audit-content",/66 evaluated fits/);
+    await take(page,"calibration");
+
+
+    await page.getByRole("button",{name:"Archive",exact:true}).click();
+    await expectText(page,"#archive-summary",/10,088 matches/);
+    assert.equal(await page.locator(".archive-result").count(),18);
+    await page.getByRole("button",{name:"Next results"}).click();
+    await expectText(page,"#archive-summary",/page 2 /);
+    await page.getByLabel("Teams, venue, date or match ID").fill("63963");
+    await expectText(page,"#archive-summary",/1 match/);
+    await page.getByRole("button",{name:"Open match 63963"}).click();
+    await expectText(page,"#format-label","Test");
+    await expectText(page,"#forecast-badge","Unavailable");
+    await expectText(page,"#forecast-detail",/predates/);
+    await page.getByRole("button",{name:"Archive",exact:true}).click();
+    await page.getByLabel("Teams, venue, date or match ID").fill("1535657");
+    await page.getByLabel("Archive format").selectOption("ODI");
+    await page.getByLabel("Archive category").selectOption("women");
+    await page.getByRole("button",{name:"Open match 1535657"}).click();
+    await expectText(page,"#format-label","ODI");
+    await expectText(page,"#forecast-detail",/cohort/);
+    await page.getByRole("button",{name:"Archive",exact:true}).click();
+    await page.getByLabel("Archive format").selectOption("");
+    await page.getByLabel("Archive category").selectOption("");
+    await page.getByLabel("Teams, venue, date or match ID").fill("1505123");
+    await page.getByRole("button",{name:"Open match 1505123"}).click();
+    await page.getByRole("button",{name:"Latest",exact:true}).click();
+    await expectText(page,"#score-status","West Indies won in the Super Over");
+    await expectText(page,"#forecast-badge","Observed result");
+    await page.getByRole("button",{name:"Scorebook",exact:true}).click();
+    await expectText(page,"#score","154/6");
+    checks.push("Catalog pagination, category and format search, pre-calibration suppression, and an adjudicated archived Super Over.");
+  }
 
   const mobile = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true});
   const small = await mobile.newPage();

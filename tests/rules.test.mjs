@@ -189,3 +189,18 @@ test("women's Tests enforce the agreed schedule and its follow-on threshold", ()
     }
   }
 });
+
+test("late lineups are visible only after their sourced event and validate earlier named players", () => {
+  const s = new Session(config());
+  const xi = Array.from({length:11},(_,i) => `Batter ${i+1}`);
+  add(s,{type:"start"});
+  add(s,{type:"delivery",bat:1,batter:xi[0],nonStriker:xi[1],bowler:"First bowler"});
+  assert.throws(() => add(s,{type:"lineup",side:0,eleven:xi.slice(1).concat("Replacement"),source:"Team sheet"}),/conflicts/);
+  add(s,{type:"lineup",side:0,eleven:xi,source:"Team sheet"});
+  assert.deepEqual(s.frame(2).teams[0].eleven,[]);
+  assert.equal(s.frame(2).lineupSources[0],null);
+  assert.deepEqual(s.frame(3).lineupSources[0],{event:3,source:"Team sheet"});
+  assert.throws(() => add(s,{type:"lineup",side:0,eleven:xi,source:"Second sheet"}),/already confirmed/);
+  assert.throws(() => add(s,{type:"delivery",bat:1,batter:"Unlisted player",bowler:"First bowler"}),/unavailable/);
+  assert.deepEqual(Session.open(s.export()).current,s.current);
+});
