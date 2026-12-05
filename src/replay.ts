@@ -117,6 +117,7 @@ export function importReplay(value: unknown): Replay {
       : format !== "Test" && ordinal >= 1 && adjusted ? "The final adjusted target is archived without its revision timeline."
       : info.gender !== "male" ? "The fitted cohort is men's internationals."
       : undefined;
+    const inningsLimit = innings.super_over ? info.balls_per_over : limit;
     let target: number | null = null;
     if (!innings.super_over) {
       if (format === "Test" && complete[opposing] === 2) target = totals[opposing]! - totals[side]! + 1;
@@ -130,7 +131,7 @@ export function importReplay(value: unknown): Replay {
     let partner: string | null = null;
     let bowler: string | null = null;
     const snapshot = (): Position => ({
-      format, category, matchDate: info.dates[0]!, names: teams, venue, inning: ordinal + 1, side, runs, wickets, balls, limit,
+      format, category, matchDate: info.dates[0]!, names: teams, venue, inning: ordinal + 1, side, runs, wickets, balls, limit: inningsLimit,
       target, lead: totals[side]! + runs - totals[opposing]!, elapsed,
       recent: recent.slice(), batter, partner, bowler, ...(unsupported ? { unsupported } : {}),
     });
@@ -157,7 +158,7 @@ export function importReplay(value: unknown): Replay {
         batter = label(raw.batter, "archived striker");
         partner = label(raw.non_striker, "archived non-striker");
         bowler = label(raw.bowler, "archived bowler");
-        if (format !== "Test" && balls > limit) unsupported = "Recorded balls exceed the documented starting allocation.";
+        if (!innings.super_over && format !== "Test" && balls > inningsLimit) unsupported = "Recorded balls exceed the documented starting allocation.";
         const firstWicket = raw.wickets?.[0];
         const delivery: Delivery = { type: "delivery", bat, extras: ext, batter, nonStriker: partner, bowler,
           ...(firstWicket ? { wicket: { kind: firstWicket.kind as Dismissal, player: firstWicket.player_out } } : {}) };
