@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {importReplay} from "../build/site/src/replay.js";
+
+const teams = ["India", "New Zealand"];
+const score = (team, superOver = false) => ({
+  team, ...(superOver ? {super_over:true} : {}),
+  overs:[{over:0,deliveries:[{
+    batter:"Batter",non_striker:"Partner",bowler:"Bowler",
+    runs:{total:1,batter:1,extras:0},
+  }]}],
+});
+
+test("archive replay shows one over for each Super Over without changing regulation", () => {
+  const replay = importReplay({id:1234567, cricsheet:{
+    meta:{data_version:"1.1.0",revision:1},
+    info:{dates:["2026-01-01"],teams,team_type:"international",match_type:"T20",
+      balls_per_over:6,gender:"male",overs:20,outcome:{eliminator:"India"}},
+    innings:[score(teams[0]),score(teams[1]),score(teams[0],true),score(teams[1],true)],
+  }});
+  const starts = replay.frames.filter(frame => frame.kind === "start").map(frame => frame.position);
+  assert.deepEqual(starts.map(position => position.limit),[120,120,6,6]);
+  assert.equal(replay.frames.at(-1).position.limit,6);
+  assert.equal(replay.frames.at(-1).position.terminal,0);
+  assert.match(starts.at(-1).unsupported,/Calibration excludes Super Overs/);
+});
