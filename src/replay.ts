@@ -100,6 +100,7 @@ export function importReplay(value: unknown): Replay {
     "archive", "The archive is missing match identity fields.");
   const format = formats[info.match_type];
   const teams: [string, string] = [label(info.teams[0], "Team A"), label(info.teams[1], "Team B")];
+  requireRule(teams[0] !== teams[1], "archive", "The archive must name two different teams.");
   const category = info.gender === "female" ? "women" : "men";
   const venue = info.venue ?? "Unknown venue";
   const limit = format === "Test" ? 2700 : integer(info.overs ?? (format === "ODI" ? 50 : 20), "Start overs", 1, 50) * 6;
