@@ -15,9 +15,11 @@ release.mkdir(exist_ok=True)
 destination = release / "creasecast-web-preview.zip"
 budget(40_000_000)
 inputs = [path for path in sorted(site.rglob("*")) if path.is_file() and path.relative_to(site).as_posix() != "local/standard.json"]
-assert inputs and (site / "index.html").is_file()
+if not (site / "index.html").is_file():
+    sys.exit("Cannot package preview: build/site/index.html is missing")
 compiled = [path for path in inputs if path.suffix == ".js"]
-assert len(compiled) >= 8
+if len(compiled) < 8:
+    sys.exit("Cannot package preview: expected at least eight built JavaScript assets")
 
 readme = """CreaseCast local preview
 
@@ -44,7 +46,8 @@ with ZipFile(pending, "w", compression=ZIP_DEFLATED, compresslevel=6) as package
     package.writestr("README.txt", readme)
     package.writestr("BUILD.json", json.dumps(manifest, indent=2))
 with ZipFile(pending) as check:
-    assert check.testzip() is None and "local/standard.json" not in check.namelist()
+    if check.testzip() is not None or "local/standard.json" in check.namelist():
+        sys.exit("Cannot publish preview: archive failed integrity or inclusion checks")
 pending.replace(destination)
 write_json(release / "web-manifest.json", {"file":destination.name, "sha256":digest(destination), **manifest})
 print(destination)
