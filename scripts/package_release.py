@@ -15,8 +15,9 @@ release.mkdir(exist_ok=True)
 destination = release / "creasecast-web-preview.zip"
 budget(40_000_000)
 inputs = [path for path in sorted(site.rglob("*")) if path.is_file() and path.relative_to(site).as_posix() != "local/standard.json"]
-if not (site / "index.html").is_file():
-    sys.exit("Cannot package preview: build/site/index.html is missing")
+for required in ("index.html", "web/style.css", "web/app.js"):
+    if not (site / required).is_file():
+        sys.exit(f"Cannot package preview: build/site/{required} is missing")
 compiled = [path for path in inputs if path.suffix == ".js"]
 if len(compiled) < 8:
     sys.exit("Cannot package preview: expected at least eight built JavaScript assets")
