@@ -32,6 +32,7 @@ let replay: Replay | undefined;
 let cursor = 0;
 let mode: "score" | "replay" | "audit" = "score";
 let importMode: "session" | "table";
+let latestImport = 0;
 const models = new Map<Format, Model>();
 const scenarioModels = new Map<Format, BallModel>();
 const archives = new Map<Format, Replay>();
@@ -695,11 +696,16 @@ function chooseFile(kind: typeof importMode): void {
 async function readRequested(): Promise<void> {
   const incoming = file.files?.item(0);
   if (!incoming) return;
+  const request = ++latestImport;
+  const kind = importMode;
   try {
     requireRule(incoming.size <= 12_000_000, "import", "The JSON file exceeds the import limit.");
-    const data: unknown = JSON.parse(await incoming.text());
-    if (importMode === "table") {
+    const contents = await incoming.text();
+    if (request !== latestImport) return;
+    const data: unknown = JSON.parse(contents);
+    if (kind === "table") {
       const resource = await importStandard(data);
+      if (request !== latestImport) return;
       const current = Session.open(session.export(), resource);
       session = current;
       lookup = resource; tableBytes = data;
@@ -713,7 +719,9 @@ async function readRequested(): Promise<void> {
       replay = undefined; cursor = session.count;
       persist(); announce("Session imported and replayed."); setView("score");
     }
-  } catch (error) { announce(describe(error)); }
+  } catch (error) {
+    if (request === latestImport) announce(describe(error));
+  }
 }
 
 function exportFile(): void {

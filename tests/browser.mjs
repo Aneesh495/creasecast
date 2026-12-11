@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { chromium } from "playwright-core";
+import { checkImportOrder } from "./import-order.mjs";
 
 async function availablePort() {
   const finder = createServer();
@@ -187,6 +188,10 @@ try {
   await expectText(small,"#dialog-fields",/England XI.*Missing XI/s);
   await small.keyboard.press("Escape");
   checks.push("Confirmed lineup becomes visible at its own event and stays absent from earlier positions.");
+  const concurrent = await desktop.newPage();
+  await boot(concurrent);
+  try { await checkImportOrder(concurrent); } finally { await concurrent.close(); }
+  checks.push("A slower scorebook file cannot overwrite a newer import.");
   assert.deepEqual(consoleErrors,[]);
   await desktop.tracing.stop({path:`${destination}/desktop-trace.zip`});
 } finally {
