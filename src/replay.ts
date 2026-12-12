@@ -110,9 +110,9 @@ export function importReplay(value: unknown): Replay {
   const complete = [0, 0];
   let elapsed = 0;
   for (const [ordinal, innings] of doc.innings.entries()) {
-    const side = teams.indexOf(innings.team) as Side;
+    const side = teams.indexOf(innings.team);
+    requireRule(side === 0 || side === 1, "archive", "An innings names a team outside the match.");
     const opposing: Side = side === 0 ? 1 : 0;
-    requireRule(teams[side] === innings.team, "archive", "An innings names a team outside the match.");
     let unsupported = innings.super_over ? "Calibration excludes Super Overs."
       : innings.miscounted_overs ? "An umpire over count differs from the legal-ball count."
       : format !== "Test" && ordinal >= 1 && adjusted ? "The final adjusted target is archived without its revision timeline."

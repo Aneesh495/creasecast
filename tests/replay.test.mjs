@@ -24,3 +24,17 @@ test("archive replay shows one over for each Super Over without changing regulat
   assert.equal(replay.frames.at(-1).position.terminal,0);
   assert.match(starts.at(-1).unsupported,/Calibration excludes Super Overs/);
 });
+
+test("archive replay rejects an innings that is missing its team", () => {
+  const bundle = {id:1234567, cricsheet:{
+    meta:{data_version:"1.1.0",revision:1},
+    info:{dates:["2026-01-01"],teams,team_type:"international",match_type:"T20",
+      balls_per_over:6,gender:"male",overs:20,outcome:{winner:"India"}},
+    innings:[score(teams[0]),score(teams[1])],
+  }};
+  const valid = importReplay(bundle);
+  assert.deepEqual(valid.frames.filter(frame => frame.kind === "start").map(frame => frame.position.side), [0,1]);
+
+  delete bundle.cricsheet.innings[0].team;
+  assert.throws(() => importReplay(bundle), {name:"RuleError",code:"archive",message:/team outside the match/});
+});
