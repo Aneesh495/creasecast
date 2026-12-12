@@ -88,6 +88,8 @@ def main():
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8072)
     args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error(f"--port must be an integer from 1 to 65535, got {args.port}")
     catalog = None
     if CATALOG_PATH.is_file():
         try:
