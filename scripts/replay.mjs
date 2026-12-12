@@ -4,7 +4,20 @@ import { forecast, parseModel } from "../build/site/src/forecast.js";
 
 const root = process.argv[2] ?? "build/replays";
 for (const format of ["Test", "ODI", "T20I"]) {
-  const archive = importReplay(JSON.parse(await readFile(`${root}/${format}.json`, "utf8")));
+  let archive;
+  try {
+    archive = importReplay(JSON.parse(await readFile(`${root}/${format}.json`, "utf8")));
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      console.error(`replay archive not found: ${root}/${format}.json`);
+      process.exit(1);
+    }
+    if (error instanceof SyntaxError) {
+      console.error(`replay archive is not valid JSON: ${root}/${format}.json`);
+      process.exit(1);
+    }
+    throw error;
+  }
   let model;
   try {
     model = parseModel(JSON.parse(await readFile(`build/site/local/model-${format}.json`, "utf8")), format);
