@@ -18,6 +18,10 @@ for (const format of ["Test", "ODI", "T20I"]) {
     }
     throw error;
   }
+  if (archive.format !== format) {
+    console.error(`replay archive format mismatch: ${root}/${format}.json (expected ${format}, found ${archive.format})`);
+    process.exit(1);
+  }
   let model;
   try {
     model = parseModel(JSON.parse(await readFile(`build/site/local/model-${format}.json`, "utf8")), format);
