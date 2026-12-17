@@ -178,6 +178,10 @@ export function importReplay(value: unknown): Replay {
     }
   }
   const record = info.outcome ?? {};
+  for (const awardedTeam of [record.winner, record.eliminator, record.bowl_out]) {
+    requireRule(awardedTeam === undefined || teams.includes(awardedTeam),
+      "archive", "The archived result names a team outside the match.");
+  }
   const winnerName = record.winner ?? record.eliminator ?? record.bowl_out;
   const winner = winnerName ? teams.indexOf(winnerName) : -1;
   const terminal = winner >= 0 ? winner
