@@ -38,3 +38,19 @@ test("archive replay rejects an innings that is missing its team", () => {
   delete bundle.cricsheet.innings[0].team;
   assert.throws(() => importReplay(bundle), {name:"RuleError",code:"archive",message:/team outside the match/});
 });
+
+test("archive replay rejects results naming teams outside the match", () => {
+  const bundle = {id:1234567, cricsheet:{
+    meta:{data_version:"1.1.0",revision:1},
+    info:{dates:["2026-01-01"],teams,team_type:"international",match_type:"T20",
+      balls_per_over:6,gender:"male",overs:20,outcome:{winner:"India"}},
+    innings:[score(teams[0]), score(teams[1])],
+  }};
+  assert.equal(importReplay(bundle).frames.at(-1).position.terminal, 0);
+  for (const field of ["winner", "eliminator", "bowl_out"]) {
+    bundle.cricsheet.info.outcome = {[field]:"Australia"};
+    assert.throws(() => importReplay(bundle), {name:"RuleError",code:"archive",message:/result names a team outside the match/});
+  }
+  bundle.cricsheet.info.outcome = {result:"no result"};
+  assert.equal(importReplay(bundle).frames.at(-1).position.terminal, 4);
+});
