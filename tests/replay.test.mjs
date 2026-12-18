@@ -54,3 +54,19 @@ test("archive replay rejects results naming teams outside the match", () => {
   bundle.cricsheet.info.outcome = {result:"no result"};
   assert.equal(importReplay(bundle).frames.at(-1).position.terminal, 4);
 });
+
+test("archive replay trims team references consistently with match identity", () => {
+  const replay = importReplay({id:1234567, cricsheet:{
+    meta:{data_version:"1.1.0",revision:1},
+    info:{dates:["2026-01-01"],teams:[" India ", "New Zealand "],team_type:"international",match_type:"T20",
+      balls_per_over:6,gender:"male",overs:20,outcome:{winner:" India "}},
+    innings:[score("India "),score(" New Zealand")],
+  }});
+  const starts = replay.frames.filter(frame => frame.kind === "start");
+  assert.deepEqual(replay.teams, teams);
+  assert.deepEqual(starts.map(frame => [frame.position.side, frame.text]), [
+    [0,"India begin innings 1"], [1,"New Zealand begin innings 2"],
+  ]);
+  assert.equal(replay.frames.at(-1).position.terminal, 0);
+  assert.equal(replay.frames.at(-1).text, "India won");
+});
