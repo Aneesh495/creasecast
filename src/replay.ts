@@ -101,6 +101,7 @@ export function importReplay(value: unknown): Replay {
   const format = formats[info.match_type];
   const teams: [string, string] = [label(info.teams[0], "Team A"), label(info.teams[1], "Team B")];
   requireRule(teams[0] !== teams[1], "archive", "The archive must name two different teams.");
+  const teamIndex = (name: unknown) => typeof name === "string" ? teams.indexOf(name.trim()) : -1;
   const category = info.gender === "female" ? "women" : "men";
   const venue = info.venue ?? "Unknown venue";
   const limit = format === "Test" ? 2700 : integer(info.overs ?? (format === "ODI" ? 50 : 20), "Start overs", 1, 50) * 6;
@@ -110,7 +111,7 @@ export function importReplay(value: unknown): Replay {
   const complete = [0, 0];
   let elapsed = 0;
   for (const [ordinal, innings] of doc.innings.entries()) {
-    const side = teams.indexOf(innings.team);
+    const side = teamIndex(innings.team);
     requireRule(side === 0 || side === 1, "archive", "An innings names a team outside the match.");
     const opposing: Side = side === 0 ? 1 : 0;
     let unsupported = innings.super_over ? "Calibration excludes Super Overs."
@@ -136,7 +137,7 @@ export function importReplay(value: unknown): Replay {
       target, lead: totals[side]! + runs - totals[opposing]!, elapsed,
       recent: recent.slice(), batter, partner, bowler, ...(unsupported ? { unsupported } : {}),
     });
-    frames.push({ kind: "start", text: `${innings.team} begin innings ${ordinal + 1}`, position: snapshot() });
+    frames.push({ kind: "start", text: `${teams[side]} begin innings ${ordinal + 1}`, position: snapshot() });
     for (const over of innings.overs ?? []) {
       for (const raw of over.deliveries) {
         requireRule(frames.length < 16_000, "archive", "This match exceeds the local replay limit.");
@@ -179,11 +180,10 @@ export function importReplay(value: unknown): Replay {
   }
   const record = info.outcome ?? {};
   for (const awardedTeam of [record.winner, record.eliminator, record.bowl_out]) {
-    requireRule(awardedTeam === undefined || teams.includes(awardedTeam),
+    requireRule(awardedTeam === undefined || teamIndex(awardedTeam) >= 0,
       "archive", "The archived result names a team outside the match.");
   }
-  const winnerName = record.winner ?? record.eliminator ?? record.bowl_out;
-  const winner = winnerName ? teams.indexOf(winnerName) : -1;
+  const winner = teamIndex(record.winner ?? record.eliminator ?? record.bowl_out);
   const terminal = winner >= 0 ? winner
     : record.result === "draw" ? 2 : record.result === "tie" ? 3 : record.result === "no result" ? 4 : undefined;
   const position = frames.at(-1)!.position;
