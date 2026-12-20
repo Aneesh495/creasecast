@@ -113,9 +113,10 @@ export function forecast(position: Position, model?: Model): Forecast {
   const z = x.map((value, i) => Math.max(-7, Math.min(7, (value - model.center[i]!) / model.scale[i]!)));
   const hidden = multiply(z, model.weights[0], model.weights[1]).map(v => Math.max(0, v));
   const y = multiply(hidden, model.weights[2], model.weights[3]);
-  const logits = y.slice(0, 5).map(value => value / model.temperature);
+  const logits = y.slice(0, 5);
   const peak = Math.max(...logits);
-  const mass = logits.map(value => Math.exp(value - peak));
+  // Center first so scaling cannot overflow the largest logit.
+  const mass = logits.map(value => Math.exp((value - peak) / model.temperature));
   const sum = mass.reduce((a, b) => a + b, 0);
   const probabilities = mass.map(p => p / sum);
   const bands = model.bands.map(offset => Math.max(position.runs, Math.round(y[5]! * 100 + position.runs + offset)));
