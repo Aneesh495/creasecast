@@ -96,8 +96,13 @@ export function importReplay(value: unknown): Replay {
   const info = doc.info;
   requireRule(Object.hasOwn(formats, info.match_type) && info.balls_per_over === 6 && info.team_type === "international",
     "archive", "This archive must contain six-ball international cricket.");
-  requireRule(Array.isArray(info.teams) && info.teams.length === 2 && Array.isArray(info.dates) && /^\d{4}-\d{2}-\d{2}$/.test(info.dates[0] ?? ""),
+  requireRule(Array.isArray(info.teams) && info.teams.length === 2,
     "archive", "The archive is missing match identity fields.");
+  const matchDate = Array.isArray(info.dates) ? info.dates[0] : undefined;
+  const date = typeof matchDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(matchDate)
+    ? new Date(`${matchDate}T00:00:00Z`) : null;
+  requireRule(date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === matchDate,
+    "archive", "The archive must provide a valid match date.");
   const format = formats[info.match_type];
   const teams: [string, string] = [label(info.teams[0], "Team A"), label(info.teams[1], "Team B")];
   requireRule(teams[0] !== teams[1], "archive", "The archive must name two different teams.");
