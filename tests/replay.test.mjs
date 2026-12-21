@@ -70,3 +70,17 @@ test("archive replay trims team references consistently with match identity", ()
   assert.equal(replay.frames.at(-1).position.terminal, 0);
   assert.equal(replay.frames.at(-1).text, "India won");
 });
+
+test("archive replay rejects dates that are not calendar days", () => {
+  const bundle = {id:1234567, cricsheet:{
+    meta:{data_version:"1.1.0",revision:1},
+    info:{dates:["2024-02-29"],teams,team_type:"international",match_type:"T20",
+      balls_per_over:6,gender:"male",overs:20,outcome:{winner:"India"}},
+    innings:[score(teams[0]),score(teams[1])],
+  }};
+  assert.equal(importReplay(bundle).date, "2024-02-29");
+  for (const bad of ["2026-02-29", "2026-04-31", "2026-13-01", ["2026-01-01"]]) {
+    bundle.cricsheet.info.dates = [bad];
+    assert.throws(() => importReplay(bundle), {name:"RuleError",code:"archive",message:/valid match date/});
+  }
+});
