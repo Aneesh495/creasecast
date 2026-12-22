@@ -15,6 +15,11 @@ release.mkdir(exist_ok=True)
 destination = release / "creasecast-web-preview.zip"
 budget(40_000_000)
 inputs = [path for path in sorted(site.rglob("*")) if path.is_file() and path.relative_to(site).as_posix() != "local/standard.json"]
+reserved = {"README.txt", "BUILD.json"}
+collisions = reserved.intersection(path.relative_to(site).as_posix() for path in inputs)
+if collisions:
+    sys.exit("Cannot package preview: reserved metadata filename in build/site: " +
+             ", ".join(sorted(collisions)))
 for required in ("index.html", "web/style.css", "web/app.js"):
     if not (site / required).is_file():
         sys.exit(f"Cannot package preview: build/site/{required} is missing")
@@ -47,7 +52,9 @@ with ZipFile(pending, "w", compression=ZIP_DEFLATED, compresslevel=6) as package
     package.writestr("README.txt", readme)
     package.writestr("BUILD.json", json.dumps(manifest, indent=2))
 with ZipFile(pending) as check:
-    if check.testzip() is not None or "local/standard.json" in check.namelist():
+    names = check.namelist()
+    if (check.testzip() is not None or len(names) != len(set(names))
+            or "local/standard.json" in names):
         sys.exit("Cannot publish preview: archive failed integrity or inclusion checks")
 pending.replace(destination)
 write_json(release / "web-manifest.json", {"file":destination.name, "sha256":digest(destination), **manifest})
