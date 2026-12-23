@@ -37,6 +37,22 @@ test("preview refuses reserved metadata name collisions and preserves prior arch
   const previous = readFileSync(archive);
   const inspect = run(python, ["-c", "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); n=z.namelist(); assert len(n)==len(set(n)); assert 'local/standard.json' not in n; assert z.testzip() is None", archive]);
   assert.equal(inspect.status, 0, inspect.stderr);
+  // Empty required assets can arise after a failed or interrupted build.
+  for (const name of ["index.html", "web/style.css", "web/app.js"]) {
+    const asset = join(dir, "build/site", name);
+    writeFileSync(asset, "");
+    const result = build();
+    assert.notEqual(result.status, 0, `unexpectedly accepted empty ${name}`);
+    assert.match(result.stderr, /empty/);
+    assert.deepEqual(readFileSync(archive), previous);
+    writeFileSync(asset, "fixture");
+  }
+  writeFileSync(join(dir, "build/site/web/0.js"), "");
+  const incomplete = build();
+  assert.notEqual(incomplete.status, 0, "empty JS file counted as built");
+  assert.match(incomplete.stderr, /eight built JavaScript assets/);
+  assert.deepEqual(readFileSync(archive), previous);
+  writeFileSync(join(dir, "build/site/web/0.js"), "fixture");
   for (const name of ["README.txt", "BUILD.json"]) {
     const collision = join(dir, "build/site", name);
     writeFileSync(collision, "stale artifact");
