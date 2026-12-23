@@ -21,9 +21,12 @@ if collisions:
     sys.exit("Cannot package preview: reserved metadata filename in build/site: " +
              ", ".join(sorted(collisions)))
 for required in ("index.html", "web/style.css", "web/app.js"):
-    if not (site / required).is_file():
+    path = site / required
+    if not path.is_file():
         sys.exit(f"Cannot package preview: build/site/{required} is missing")
-compiled = [path for path in inputs if path.suffix == ".js"]
+    if path.stat().st_size == 0:
+        sys.exit(f"Cannot package preview: build/site/{required} is empty")
+compiled = [path for path in inputs if path.suffix == ".js" and path.stat().st_size > 0]
 if len(compiled) < 8:
     sys.exit("Cannot package preview: expected at least eight built JavaScript assets")
 
