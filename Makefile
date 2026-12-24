@@ -30,7 +30,7 @@ test: build
 	npm test
 
 test-research:
-	$(PYTHON) -m unittest discover -s tests -p test_partition_integrity.py
+	$(PYTHON) -m unittest discover -s tests -p 'test_*.py'
 
 data:
 	$(PYTHON) python/acquire.py archives
