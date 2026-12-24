@@ -61,6 +61,42 @@ def independent_metrics(raw):
     return summary, brier
 
 
+def stage_calibration(raw):
+    """Observation-weighted classwise binned ECE, pooled and by innings stage.
+
+    The gap measures cancellation across stages within identical score bins.
+    Small stages are noisy: counts are evidence, not confidence intervals.
+    Missing stages are omitted rather than presented as calibrated.
+    """
+    p, y, stage = (np.asarray(raw[k]) for k in ("p", "y", "stage"))
+    check(p.ndim == 2 and p.shape[1] == 5 and y.shape == stage.shape == (len(p),)
+          and len(p) > 0, "Invalid calibration rows")
+    check(np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all()
+          and np.allclose(p.sum(axis=1), 1, rtol=0, atol=1e-9)
+          and np.isin(y, range(5)).all() and np.isin(stage, range(3)).all(),
+          "Invalid calibration values")
+    out = []
+    for label in range(5):
+        bucket = np.minimum(9, (10 * p[:, label]).astype(int))
+        residual = (y == label) - p[:, label]
+        def error(mask):
+            return float(np.abs(np.bincount(bucket[mask], weights=residual[mask],
+                                           minlength=10)).sum())
+        pooled = error(np.ones(len(p), dtype=bool)) / len(p)
+        entries = []
+        total = 0.0
+        for value in np.unique(stage):
+            selected = stage == value
+            count = int(selected.sum())
+            magnitude = error(selected)
+            entries.append({"stage": int(value), "count": count, "ece": magnitude / count})
+            total += magnitude
+        stratified = total / len(p)
+        out.append({"label": label, "pooled_ece": pooled, "stage_weighted_ece": stratified,
+                    "cancellation_gap": max(0.0, stratified - pooled), "stages": entries})
+    return out
+
+
 def bootstrap(candidate, baseline, count):
     check(set(candidate) == set(baseline), "Paired evaluation group identities changed")
     delta = np.array([candidate[key] - baseline[key] for key in sorted(candidate)])
@@ -87,6 +123,7 @@ def run_audit(campaign, corpus, expected_source):
         truth = load_raw(partition_path)
         match_records = {}
         calibration = None
+        stratified_calibration = None
         fmt_runs = declared["runs"][fmt]
         for run_id, entry in fmt_runs.items():
             run = campaign / run_id
@@ -104,6 +141,7 @@ def run_audit(campaign, corpus, expected_source):
                 close(float(value), entry["summary"][key], f"{fmt}/{run_id}/{key}")
             match_records[run_id] = (summary, groups)
             if run_id == f"{fmt}-temporal-19":
+                stratified_calibration = stage_calibration(raw)
                 calibration = []
                 for j in range(5):
                     rows = []
@@ -125,7 +163,7 @@ def run_audit(campaign, corpus, expected_source):
             "candidate": candidate, "baseline": baseline, "improvement": delta, "lower": lower, "upper": upper,
             "pass": delta <= -protocol["practical_improvement"] and upper < 0,
             "seed_brier": {str(seed): match_records[f"{fmt}-temporal-{seed}"][0]["brier"] for seed in protocol["seeds"]},
-            "reliability": calibration,
+            "reliability": calibration, "stage_calibration": stratified_calibration,
             "model": read_json(campaign / exact_id / "model.json")["identity"],
         }
         independently[fmt] = {run_id: summary for run_id, (summary, _) in match_records.items()}
