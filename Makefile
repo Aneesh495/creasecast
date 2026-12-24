@@ -11,7 +11,7 @@ PROFILE ?= diagnostic
 EVIDENCE ?=
 THREADS = OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 
-.PHONY: bootstrap doctor build test rules data archive ingest train replay dls-demo calibrate replay-audit demo serve bench stress browser browser-rules docs acceptance verify release
+.PHONY: bootstrap doctor build test test-research rules data archive ingest train replay dls-demo calibrate replay-audit demo serve bench stress browser browser-rules docs acceptance verify release
 bootstrap:
 	npm ci --no-audit --no-fund
 
@@ -28,6 +28,9 @@ rules:
 
 test: build
 	npm test
+
+test-research:
+	$(PYTHON) -m unittest discover -s tests -p test_partition_integrity.py
 
 data:
 	$(PYTHON) python/acquire.py archives

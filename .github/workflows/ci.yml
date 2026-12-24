@@ -23,6 +23,8 @@ jobs:
           python-version: '3.14'
       - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends poppler-utils graphviz
       - run: make bootstrap
+      - run: python3 -m pip install -r requirements.txt
+      - run: make test-research
       - run: make test
       - run: make dls-demo
       - run: npx playwright-core install chromium

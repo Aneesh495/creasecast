@@ -14,6 +14,7 @@ import numpy as np
 from ingest import FEATURES, LIMITS
 from io_contract import BUILD, ROOT, budget, digest, git_head, read_json, write_json
 from model import calibrate, designs, fit, inference, match_weights, predicted_bands, prior_logits, softmax, transform
+from partition_integrity import audit_corpus
 
 
 def partition(corpus, key):
@@ -64,15 +65,19 @@ def main():
     campaign = BUILD / "training" / secure_run_name(args.campaign)
     if campaign.exists() and not args.resume:
         raise ValueError("Run already exists. Use a new ID or pass --resume.")
-    campaign.mkdir(parents=True, exist_ok=True)
     protocol = read_json(ROOT / "references/protocol.json")
     corpus = BUILD / "corpus"
     manifest = read_json(corpus / "manifest.json")
+    partition_receipt = audit_corpus(corpus, protocol)
+    if not partition_receipt["passed"]:
+        raise ValueError("Match partition integrity failed: " + json.dumps(partition_receipt, sort_keys=True))
+    campaign.mkdir(parents=True, exist_ok=True)
     transitions = read_json(corpus / "transitions.json")
     prior = read_json(corpus / "priors.json")
     start = budget(600_000_000)
     identity = {
         "source": git_head(), "source_files": {path.name: digest(path) for path in sorted((ROOT / "python").glob("*.py"))},
+        "partition_integrity": partition_receipt,
         "corpus_sha256": digest(corpus / "manifest.json"), "protocol_sha256": digest(ROOT / "references/protocol.json"),
         "diagnostic": args.diagnostic, "environment": {"python": platform.python_version(), "numpy": np.__version__, "system": platform.platform()},
     }
