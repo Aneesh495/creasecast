@@ -120,6 +120,41 @@ def stage_calibration(raw):
     return out
 
 
+
+def calibration_resolution(raw):
+    """Classwise nested-grid ECE using observations or equally weighted matches.
+
+    A finer grid reveals within-bin cancellation but amplifies sample noise.
+    No confidence interval or population calibration guarantee is implied.
+    """
+    p, y, group = (np.asarray(raw[k]) for k in ("p", "y", "group"))
+    check(p.ndim == 2 and p.shape[1] == 5 and y.shape == group.shape == (len(p),)
+          and len(p) > 0 and group.dtype.kind in "iu", "Invalid calibration rows")
+    check(np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all()
+          and np.allclose(p.sum(axis=1), 1, rtol=0, atol=1e-9)
+          and np.isin(y, range(5)).all(), "Invalid calibration values")
+    matches, inverse, counts = np.unique(group, return_inverse=True, return_counts=True)
+    weights = 1.0 / (len(matches) * counts[inverse])
+    classes = []
+    for label in range(5):
+        finest = np.minimum(39, (40 * p[:, label]).astype(int))
+        residual = (y == label) - p[:, label]
+        levels = []
+        for bins in (5, 10, 20, 40):
+            bucket = finest // (40 // bins)
+            support = np.bincount(bucket, minlength=bins)
+            absolute = np.abs(np.bincount(bucket, weights=residual, minlength=bins)).sum()
+            weighted = np.abs(np.bincount(bucket, weights=residual * weights,
+                                         minlength=bins)).sum()
+            occupied = support[support > 0]
+            levels.append({"bins": bins, "occupied_bins": int(len(occupied)),
+                           "minimum_occupied_support": int(occupied.min()),
+                           "observation_ece": float(absolute / len(p)),
+                           "match_weighted_ece": float(weighted)})
+        classes.append({"label": label, "levels": levels})
+    return {"observations": len(p), "matches": len(matches), "classes": classes}
+
+
 def bootstrap(candidate, baseline, count):
     check(set(candidate) == set(baseline), "Paired evaluation group identities changed")
     delta = np.array([candidate[key] - baseline[key] for key in sorted(candidate)])
@@ -147,6 +182,7 @@ def run_audit(campaign, corpus, expected_source):
         match_records = {}
         calibration = None
         stratified_calibration = None
+        score_grid_calibration = None
         log_floor_by_run = {}
         fmt_runs = declared["runs"][fmt]
         for run_id, entry in fmt_runs.items():
@@ -167,6 +203,7 @@ def run_audit(campaign, corpus, expected_source):
             log_floor_by_run[run_id] = log_floor_diagnostic(raw)
             if run_id == f"{fmt}-temporal-19":
                 stratified_calibration = stage_calibration(raw)
+                score_grid_calibration = calibration_resolution(raw)
                 calibration = []
                 for j in range(5):
                     rows = []
@@ -189,6 +226,7 @@ def run_audit(campaign, corpus, expected_source):
             "pass": delta <= -protocol["practical_improvement"] and upper < 0,
             "seed_brier": {str(seed): match_records[f"{fmt}-temporal-{seed}"][0]["brier"] for seed in protocol["seeds"]},
             "reliability": calibration, "stage_calibration": stratified_calibration,
+            "score_grid_calibration": score_grid_calibration,
             "log_loss_floor": {"candidate":log_floor_by_run[exact_id],"baseline":log_floor_by_run[strong_id]},
             "model": read_json(campaign / exact_id / "model.json")["identity"],
         }

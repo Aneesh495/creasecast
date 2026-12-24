@@ -17,3 +17,14 @@ The first campaign used the archive for non-official internationals after misrea
 ## Version 3 outcome correction
 
 The replay catalog exposed a label mismatch. Cricsheet records some regulation ties with a separate `eliminator` or `bowl_out` winner. Version 3 uses the recorded overall winner for the result and both outcome and rating labels. True ties retain their original class. The source archives, time windows, candidate designs, seeds and practical threshold stay fixed. The original v2 release retains its full evidence. The v3 rerun corrects labels on the same evaluation window and supplies no new out-of-time accuracy claim.
+
+### Held-out calibration resolution
+
+The independent audit includes classwise calibration on nested 5, 10, 20
+and 40-bin score grids for the temporal-19 comparison. Both observation
+weighting and equal total weight per match are reported, with occupied
+bin counts and minimum observed support. A synthetic pair of score groups
+at 0.21 and 0.29 with rates 0.50 and 0.00 has ECE zero at ten bins and
+0.29 at twenty. Refinement exposes cancellation but amplifies sample noise;
+the reported diagnostics do not replace match-level uncertainty or the
+frozen acceptance criteria.
