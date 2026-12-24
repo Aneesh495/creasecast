@@ -97,6 +97,27 @@ def outputs(x, weights):
     return hidden @ weights[2] + weights[3], hidden
 
 
+def fit_capacity(x, group, trainable_parameters):
+    """Descriptive capacity versus distinct match groups, not effective degrees of freedom.
+
+    Many prefixes repeat information about one outcome. Counting prefixes as
+    independent samples can make a high-capacity fit look much better supported.
+    The augmented input rank is an algebraic diagnostic only; for nonlinear
+    heads it is neither the parameter rank nor a generalization guarantee.
+    """
+    x = np.asarray(x, dtype=float)
+    group = np.asarray(group)
+    if x.ndim != 2 or len(x) == 0 or group.shape != (len(x),) or not np.isfinite(x).all():
+        raise ValueError("invalid training design or match groups")
+    matches = int(np.unique(group).size)
+    rank = int(np.linalg.matrix_rank(np.column_stack((np.ones(len(x)), x))))
+    return {"training_rows": len(x), "distinct_matches": matches,
+            "input_columns": x.shape[1], "input_rank_with_intercept":rank,
+            "trainable_parameters":trainable_parameters,
+            "parameters_per_match":trainable_parameters / matches,
+            "parameter_count_at_least_match_count":trainable_parameters >= matches}
+
+
 def fit(x, y, remaining, mask, group, design, epochs, batch, checkpoint=None):
     rng = np.random.default_rng(design.seed)
     center = x.mean(axis=0)
@@ -143,7 +164,8 @@ def fit(x, y, remaining, mask, group, design, epochs, batch, checkpoint=None):
     if not (0 < movement < np.inf and 0 < gradients_l2 < np.inf):
         raise ArithmeticError("Optimizer movement or gradient is invalid")
     return center, scale, weights, {"steps": step, "epochs": epochs, "weight_movement_l2": movement**0.5,
-                                    "gradients_l2": gradients_l2**0.5}
+                                    "gradients_l2": gradients_l2**0.5,
+                                    "fit_capacity": fit_capacity(x, group, sum(int(w.size) for w in weights))}
 
 
 def inference(x, fit_state):
