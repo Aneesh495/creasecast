@@ -30,3 +30,22 @@ The research campaign covers 66 fits over 3.96 million source deliveries and thr
 - [Build status](docs/BUILD_STATUS.md)
 
 The preview implements standard men's and women's profiles from October 2026, that season's World Test Championship league and the 2026 men's T20 World Cup. [Supported playing conditions](docs/PLAYING_CONDITIONS.md) The research uses archived men's internationals and a proxy for the Test clock. Revised chase forecasts require reliable revision timing. Match officials' Professional Edition outputs can be entered with attribution.
+
+### Audit match independence before learning
+
+The corpus is split by match start date, not by the thousands of repeated
+legal-prefix observations. After ingest, run
+`python3 python/partition_integrity.py --corpus build/corpus` to inspect
+per-partition match/window counts, shared identities, inconsistent start dates
+and final labels, and the number of held-out windows affected by overlap.
+Training runs this check before creating a campaign; the acceptance auditor
+recomputes and compares its receipt. Exit 3 denotes a well-formed but
+contaminated corpus; exit 2 denotes unreadable or malformed vectors.
+
+A deterministic independent illustration with 36 synthetic matches and 24
+windows per match assigned randomly to a 75/25 row split placed all 36 match
+IDs in both partitions. A train-only match-label lookup achieved zero binary
+Brier error on those leaked windows; a whole-match split gave zero overlapping
+IDs and Brier 0.25 for an uninformed lookup fallback. These are synthetic
+diagnostics of why the split unit matters, not Creasecast forecast results.
+`make test-research` runs these group-integrity controls offline with NumPy.

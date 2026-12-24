@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from io_contract import BUILD, ROOT, digest, read_json, write_json
+from partition_integrity import audit_corpus
 
 FORMATS = ("Test", "ODI", "T20I")
 
@@ -74,6 +75,9 @@ def run_audit(campaign, corpus, expected_source):
     protocol = read_json(ROOT / "references/protocol.json")
     check(identity["source"] == expected_source and not identity["diagnostic"], "Training source does not match trusted revision")
     check(identity["corpus_sha256"] == digest(corpus / "manifest.json"), "Corpus manifest mismatch")
+    partition_receipt = audit_corpus(corpus, protocol)
+    check(partition_receipt["passed"], "Match partition integrity failed during audit")
+    check(identity.get("partition_integrity") == partition_receipt, "Training partition evidence mismatch")
     check(declared["completed"] >= 60 and sum(map(len, declared["runs"].values())) == declared["completed"], "Required matrix is incomplete")
     independently = {}
     aggregate = {}
