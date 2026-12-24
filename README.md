@@ -49,3 +49,11 @@ Brier error on those leaked windows; a whole-match split gave zero overlapping
 IDs and Brier 0.25 for an uninformed lookup fallback. These are synthetic
 diagnostics of why the split unit matters, not Creasecast forecast results.
 `make test-research` runs these group-integrity controls offline with NumPy.
+
+The audit JSON also reports `log_loss_floor` for each selected candidate
+and state-only baseline. It preserves the existing match-weighted log loss
+with the protocol's 1e-12 numerical floor and separately shows the
+number of realized probabilities below that floor and exactly zero,
+plus the uncapped match-weighted loss when finite. Zero realized
+probabilities make uncapped log loss undefined in the JSON report
+(`null`, not a deceptively finite value).

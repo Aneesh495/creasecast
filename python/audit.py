@@ -61,6 +61,29 @@ def independent_metrics(raw):
     return summary, brier
 
 
+def log_floor_diagnostic(raw):
+    """Expose flooring separately from the protocol's original clipped loss."""
+    by_match = defaultdict(list)
+    floored = zeros = 0
+    for p, y, match in zip(raw["p"], raw["y"], raw["group"], strict=True):
+        check(len(p) == 5 and np.isfinite(p).all() and 0 <= min(p) <= max(p) <= 1,
+              "Invalid forecast probabilities")
+        close(float(sum(p)),1.0,"probability mass")
+        check(y in range(5),"Unknown actual outcome")
+        value = float(p[y])
+        floored += int(value < 1e-12)
+        zeros += int(value == 0)
+        by_match[int(match)].append(value)
+    check(by_match,"No eligible evaluation rows")
+    clipped = math.fsum(math.fsum(-math.log(max(1e-12,p)) for p in group)/len(group)
+                        for group in by_match.values())/len(by_match)
+    uncapped = None if zeros else math.fsum(
+        math.fsum(-math.log(p) for p in group)/len(group) for group in by_match.values())/len(by_match)
+    return {"floor":1e-12,"floored_observations":floored,"zero_probability_observations":zeros,
+            "observations":sum(map(len,by_match.values())), "clipped_match_log_loss":clipped,
+            "unclipped_match_log_loss":uncapped}
+
+
 def stage_calibration(raw):
     """Observation-weighted classwise binned ECE, pooled and by innings stage.
 
@@ -124,6 +147,7 @@ def run_audit(campaign, corpus, expected_source):
         match_records = {}
         calibration = None
         stratified_calibration = None
+        log_floor_by_run = {}
         fmt_runs = declared["runs"][fmt]
         for run_id, entry in fmt_runs.items():
             run = campaign / run_id
@@ -140,6 +164,7 @@ def run_audit(campaign, corpus, expected_source):
             for key, value in summary.items():
                 close(float(value), entry["summary"][key], f"{fmt}/{run_id}/{key}")
             match_records[run_id] = (summary, groups)
+            log_floor_by_run[run_id] = log_floor_diagnostic(raw)
             if run_id == f"{fmt}-temporal-19":
                 stratified_calibration = stage_calibration(raw)
                 calibration = []
@@ -164,6 +189,7 @@ def run_audit(campaign, corpus, expected_source):
             "pass": delta <= -protocol["practical_improvement"] and upper < 0,
             "seed_brier": {str(seed): match_records[f"{fmt}-temporal-{seed}"][0]["brier"] for seed in protocol["seeds"]},
             "reliability": calibration, "stage_calibration": stratified_calibration,
+            "log_loss_floor": {"candidate":log_floor_by_run[exact_id],"baseline":log_floor_by_run[strong_id]},
             "model": read_json(campaign / exact_id / "model.json")["identity"],
         }
         independently[fmt] = {run_id: summary for run_id, (summary, _) in match_records.items()}
