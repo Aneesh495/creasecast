@@ -121,6 +121,54 @@ def stage_calibration(raw):
 
 
 
+def match_rank_discrimination(raw):
+    """Compare observation-weighted and equal-match-weighted one-v-rest AUC.
+
+    Each match contributes total weight one across its legal prefixes.
+    Repeating every row from one match leaves its class pair weights unchanged;
+    this is a descriptive ranking diagnostic, not an independence or CI claim.
+    """
+    p, y, group = (np.asarray(raw[k]) for k in ("p", "y", "group"))
+    check(p.ndim == 2 and p.shape[1] == 5 and y.shape == group.shape == (len(p),)
+          and len(p) > 0 and group.dtype.kind in "iu", "Invalid ranking rows")
+    check(np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all()
+          and np.allclose(p.sum(axis=1), 1, rtol=0, atol=1e-9)
+          and np.isin(y, range(5)).all(), "Invalid ranking values")
+    matches, inverse, counts = np.unique(group, return_inverse=True, return_counts=True)
+    low = np.full(len(matches), 5, dtype=int)
+    high = np.full(len(matches), -1, dtype=int)
+    np.minimum.at(low, inverse, y.astype(int))
+    np.maximum.at(high, inverse, y.astype(int))
+    check(np.array_equal(low, high), "Ranking match outcomes differ within a match")
+    weights = 1.0 / counts[inverse]
+
+    def auc(scores, positive, row_weights):
+        if not positive.any() or positive.all():
+            return None
+        neg = scores[~positive]
+        order = np.argsort(neg, kind="stable")
+        neg = neg[order]
+        prefix = np.r_[0., np.cumsum(row_weights[~positive][order])]
+        pos = scores[positive]
+        left = np.searchsorted(neg, pos, side="left")
+        right = np.searchsorted(neg, pos, side="right")
+        wins = np.sum(row_weights[positive] * (prefix[left] + prefix[right]) / 2)
+        value = float(wins / (row_weights[positive].sum() * prefix[-1]))
+        check(-1e-9 <= value <= 1+1e-9, "Invalid weighted rank mass")
+        return min(1., max(0., value))
+
+    classes = []
+    for label in range(5):
+        positive = y == label
+        classes.append(dict(label=label, positive_observations=int(positive.sum()),
+                            negative_observations=int((~positive).sum()),
+                            positive_matches=int((low == label).sum()),
+                            negative_matches=int((low != label).sum()),
+                            observation_auc=auc(p[:, label], positive, np.ones(len(p))),
+                            match_weighted_auc=auc(p[:, label], positive, weights)))
+    return dict(observations=len(p), matches=len(matches), classes=classes)
+
+
 def calibration_resolution(raw):
     """Classwise nested-grid ECE using observations or equally weighted matches.
 
@@ -223,6 +271,7 @@ def run_audit(campaign, corpus, expected_source):
         calibration = None
         stratified_calibration = None
         score_grid_calibration = None
+        rank_by_run = {}
         log_floor_by_run = {}
         prior_inputs = {}
         fmt_runs = declared["runs"][fmt]
@@ -244,6 +293,7 @@ def run_audit(campaign, corpus, expected_source):
             log_floor_by_run[run_id] = log_floor_diagnostic(raw)
             if run_id in (f"{fmt}-temporal-19", f"{fmt}-state-only-19"):
                 prior_inputs[run_id] = (raw["p"], raw["y"], raw["group"])
+                rank_by_run[run_id] = match_rank_discrimination(raw)
             if run_id == f"{fmt}-temporal-19":
                 stratified_calibration = stage_calibration(raw)
                 score_grid_calibration = calibration_resolution(raw)
@@ -275,6 +325,7 @@ def run_audit(campaign, corpus, expected_source):
             "seed_brier": {str(seed): match_records[f"{fmt}-temporal-{seed}"][0]["brier"] for seed in protocol["seeds"]},
             "reliability": calibration, "stage_calibration": stratified_calibration,
             "score_grid_calibration": score_grid_calibration, "prior_sensitivity": prior_report,
+            "rank_discrimination": {"candidate": rank_by_run[exact_id], "baseline": rank_by_run[strong_id]},
             "log_loss_floor": {"candidate":log_floor_by_run[exact_id],"baseline":log_floor_by_run[strong_id]},
             "model": read_json(campaign / exact_id / "model.json")["identity"],
         }
