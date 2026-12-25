@@ -251,6 +251,42 @@ def bootstrap(candidate, baseline, count):
     return float(delta.mean()), float(np.percentile(estimates, 2.5)), float(np.percentile(estimates, 97.5))
 
 
+def paired_match_influence(candidate, baseline, margin):
+    """Stress the fixed paired mean Brier delta by deleting one match.
+
+    The result is descriptive sensitivity, not an independent confidence
+    interval, nor a replacement for the protocol's paired bootstrap gate.
+    The practical-margin field describes the point estimate only.
+    """
+    check(bool(candidate) and set(candidate) == set(baseline),
+          "Paired evaluation group identities changed")
+    check(math.isfinite(margin) and margin >= 0, "Invalid practical margin")
+    keys = sorted(candidate)
+    check(all(math.isfinite(v) and 0 <= v <= 2
+              for source in (candidate, baseline) for v in source.values()),
+          "Invalid per-match Brier score")
+    deltas = [float(candidate[key] - baseline[key]) for key in keys]
+    total = math.fsum(deltas)
+    observed = total / len(keys)
+    rows = []
+    if len(keys) > 1:
+        for key, delta in zip(keys, deltas, strict=True):
+            value = math.fsum((total, -delta)) / (len(keys) - 1)
+            rows.append({"match": int(key), "delta": value,
+                         "meets_practical_margin": value <= -margin})
+    return {
+        "observed_delta": observed, "practical_margin": margin,
+        "without_match": rows,
+        "min_delta": min((row["delta"] for row in rows), default=None),
+        "max_delta": max((row["delta"] for row in rows), default=None),
+        "direction_changes": (any((row["delta"] > 0) != (observed > 0)
+                                  or (row["delta"] < 0) != (observed < 0)
+                                  for row in rows) if rows else None),
+        "all_deletions_meet_margin": (all(row["meets_practical_margin"]
+                                          for row in rows) if rows else None),
+    }
+
+
 def run_audit(campaign, corpus, expected_source):
     declared = read_json(campaign / "matrix.json")
     identity = declared["inputs"]
@@ -326,6 +362,8 @@ def run_audit(campaign, corpus, expected_source):
             "reliability": calibration, "stage_calibration": stratified_calibration,
             "score_grid_calibration": score_grid_calibration, "prior_sensitivity": prior_report,
             "rank_discrimination": {"candidate": rank_by_run[exact_id], "baseline": rank_by_run[strong_id]},
+            "paired_match_influence": paired_match_influence(
+                candidate_groups, baseline_groups, protocol["practical_improvement"]),
             "log_loss_floor": {"candidate":log_floor_by_run[exact_id],"baseline":log_floor_by_run[strong_id]},
             "model": read_json(campaign / exact_id / "model.json")["identity"],
         }
