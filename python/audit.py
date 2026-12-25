@@ -155,6 +155,46 @@ def calibration_resolution(raw):
     return {"observations": len(p), "matches": len(matches), "classes": classes}
 
 
+def prior_sensitivity(candidate, baseline, outcomes, groups):
+    """Hypothetical class mix under the original match-balanced row weights.
+
+    Within-class candidate-minus-baseline loss and the relative mix of the
+    other observed classes are held fixed. This is not a label-shift
+    estimator, confidence interval, or alternative acceptance gate.
+    """
+    a, b, y, g = map(np.asarray, (candidate, baseline, outcomes, groups))
+    check(y.ndim == 1 and y.size and g.shape == y.shape and y.dtype.kind in "iu"
+          and np.all((0 <= y) & (y < 5)) and a.shape == b.shape == (len(y), 5),
+          "Invalid prior sensitivity shape or outcome")
+    for p in (a, b):
+        check(np.isfinite(p).all() and np.all((0 <= p) & (p <= 1))
+              and np.allclose(p.sum(axis=1), 1, atol=1e-9, rtol=0), "Invalid prior sensitivity probabilities")
+    _, inverse, counts = np.unique(g, return_inverse=True, return_counts=True)
+    w = 1 / counts[inverse]
+    w /= w.sum()
+    truth = np.eye(5)[y]
+    delta = np.column_stack((((a-truth)**2-(b-truth)**2).sum(axis=1),
+                             -np.log(np.maximum(a[np.arange(len(y)), y], 1e-12))
+                             +np.log(np.maximum(b[np.arange(len(y)), y], 1e-12))))
+    observed = (delta*w[:, None]).sum(axis=0)
+    classes = []
+    for label in range(5):
+        select = y == label
+        prior = float(w[select].sum())
+        scenarios = []
+        if select.any() and (~select).any():
+            own = (delta[select]*w[select, None]).sum(axis=0)/prior
+            rest = (delta[~select]*w[~select, None]).sum(axis=0)/float(w[~select].sum())
+            for rate in (.1, .5, .9):
+                change = rate*own + (1-rate)*rest
+                scenarios.append(dict(prevalence=rate, brier_delta=float(change[0]),
+                                      log_loss_delta=float(change[1])))
+        classes.append(dict(label=label, support=int(select.sum()), observed_weight=prior,
+                            scenarios=scenarios))
+    return dict(matches=len(counts), observed_brier_delta=float(observed[0]),
+                observed_log_loss_delta=float(observed[1]), classes=classes)
+
+
 def bootstrap(candidate, baseline, count):
     check(set(candidate) == set(baseline), "Paired evaluation group identities changed")
     delta = np.array([candidate[key] - baseline[key] for key in sorted(candidate)])
@@ -184,6 +224,7 @@ def run_audit(campaign, corpus, expected_source):
         stratified_calibration = None
         score_grid_calibration = None
         log_floor_by_run = {}
+        prior_inputs = {}
         fmt_runs = declared["runs"][fmt]
         for run_id, entry in fmt_runs.items():
             run = campaign / run_id
@@ -201,6 +242,8 @@ def run_audit(campaign, corpus, expected_source):
                 close(float(value), entry["summary"][key], f"{fmt}/{run_id}/{key}")
             match_records[run_id] = (summary, groups)
             log_floor_by_run[run_id] = log_floor_diagnostic(raw)
+            if run_id in (f"{fmt}-temporal-19", f"{fmt}-state-only-19"):
+                prior_inputs[run_id] = (raw["p"], raw["y"], raw["group"])
             if run_id == f"{fmt}-temporal-19":
                 stratified_calibration = stage_calibration(raw)
                 score_grid_calibration = calibration_resolution(raw)
@@ -221,12 +264,17 @@ def run_audit(campaign, corpus, expected_source):
         candidate, candidate_groups = match_records[exact_id]
         baseline, baseline_groups = match_records[strong_id]
         delta, lower, upper = bootstrap(candidate_groups, baseline_groups, protocol["bootstrap"])
+        cp, cy, cg = prior_inputs[exact_id]
+        bp, by, bg = prior_inputs[strong_id]
+        check(np.array_equal(cy, by) and np.array_equal(cg, bg), "Prior sensitivity truth differs")
+        prior_report = prior_sensitivity(cp, bp, cy, cg)
+        close(prior_report["observed_brier_delta"], delta, "prior sensitivity Brier delta")
         aggregate[fmt] = {
             "candidate": candidate, "baseline": baseline, "improvement": delta, "lower": lower, "upper": upper,
             "pass": delta <= -protocol["practical_improvement"] and upper < 0,
             "seed_brier": {str(seed): match_records[f"{fmt}-temporal-{seed}"][0]["brier"] for seed in protocol["seeds"]},
             "reliability": calibration, "stage_calibration": stratified_calibration,
-            "score_grid_calibration": score_grid_calibration,
+            "score_grid_calibration": score_grid_calibration, "prior_sensitivity": prior_report,
             "log_loss_floor": {"candidate":log_floor_by_run[exact_id],"baseline":log_floor_by_run[strong_id]},
             "model": read_json(campaign / exact_id / "model.json")["identity"],
         }
