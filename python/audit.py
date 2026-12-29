@@ -253,7 +253,18 @@ def bootstrap(candidate, baseline, count):
     check(set(candidate) == set(baseline), "Paired evaluation group identities changed")
     delta = np.array([candidate[key] - baseline[key] for key in sorted(candidate)])
     chooser = np.random.default_rng(1163)
-    estimates = np.array([delta[chooser.integers(0, len(delta), len(delta))].mean() for _ in range(count)])
+    # Preserve the exact seeded sequence and per-replicate reduction order.
+    # Small match cohorts benefit from amortizing NumPy call overhead; large
+    # cohorts retain the scalar path to avoid excessive temporary allocations.
+    if 0 < len(delta) <= 1024 and count >= 2:
+        estimates = np.empty(count)
+        block = min(256, 262144 // len(delta))
+        for start in range(0, count, block):
+            rows = min(count - start, block)
+            indices = chooser.integers(0, len(delta), (rows, len(delta)))
+            estimates[start:start + rows] = delta[indices].mean(axis=1)
+    else:
+        estimates = np.array([delta[chooser.integers(0, len(delta), len(delta))].mean() for _ in range(count)])
     return float(delta.mean()), float(np.percentile(estimates, 2.5)), float(np.percentile(estimates, 97.5))
 
 
