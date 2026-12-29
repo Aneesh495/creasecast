@@ -111,8 +111,15 @@ export function forecast(position: Position, model?: Model): Forecast {
   const x = encode(position, model.prior);
   if (x.some(value => !Number.isFinite(value))) return { kind: "unavailable", reason: "The position contains an invalid feature." };
   const z = x.map((value, i) => Math.max(-7, Math.min(7, (value - model.center[i]!) / model.scale[i]!)));
-  const hidden = multiply(z, model.weights[0], model.weights[1]).map(v => Math.max(0, v));
+  const activations = multiply(z, model.weights[0], model.weights[1]);
+  if (activations.some(value => !Number.isFinite(value))) {
+    return { kind: "unavailable", reason: "The model produced a non-finite hidden activation." };
+  }
+  const hidden = activations.map(v => Math.max(0, v));
   const y = multiply(hidden, model.weights[2], model.weights[3]);
+  if (y.some(value => !Number.isFinite(value))) {
+    return { kind: "unavailable", reason: "The model produced a non-finite output." };
+  }
   const logits = y.slice(0, 5);
   const peak = Math.max(...logits);
   // Center first so scaling cannot overflow the largest logit.
@@ -120,6 +127,9 @@ export function forecast(position: Position, model?: Model): Forecast {
   const sum = mass.reduce((a, b) => a + b, 0);
   const probabilities = mass.map(p => p / sum);
   const bands = model.bands.map(offset => Math.max(position.runs, Math.round(y[5]! * 100 + position.runs + offset)));
+  if (bands.some(value => !Number.isSafeInteger(value))) {
+    return { kind: "unavailable", reason: "The forecast run bands are outside the representable score range." };
+  }
   const notes = ["Held-out calibration uses archived men's internationals."];
   if (position.format === "Test") notes.push("The Test horizon uses balls played. Session time was unavailable in training.");
   if (!position.batter || !position.bowler) notes.push("Unobserved roles use format priors.");
