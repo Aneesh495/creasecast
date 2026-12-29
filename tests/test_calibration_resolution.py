@@ -32,6 +32,25 @@ class CalibrationResolutionTests(unittest.TestCase):
         self.assertAlmostEqual(r["match_weighted_ece"], 0)
         self.assertEqual(r["occupied_bins"], 1)
 
+    def test_float32_neighbors_do_not_merge_across_grid_edges(self):
+        from audit import calibration_resolution, stage_calibration
+        below = np.float32(.7)
+        above = np.nextafter(below, np.float32(1))
+        self.assertLess(float(below), .7)
+        self.assertGreater(float(above), .7)
+        p = np.array([[below, 1-float(below), 0, 0, 0],
+                      [above, 1-float(above), 0, 0, 0]], dtype=np.float32)
+        raw = {"p": p, "y": np.array([0,1]), "group": np.array([1,2]),
+               "stage": np.array([0,0])}
+        expected = (1-float(below)+float(above))/2
+        result = calibration_resolution(raw)["classes"][0]["levels"]
+        self.assertAlmostEqual(result[0]["observation_ece"], abs(1-float(below)-float(above))/2)
+        for level in result[1:]:
+            self.assertEqual(level["occupied_bins"], 2)
+            self.assertAlmostEqual(level["observation_ece"], expected, places=12)
+            self.assertAlmostEqual(level["match_weighted_ece"], expected, places=12)
+        self.assertAlmostEqual(stage_calibration(raw)[0]["pooled_ece"], expected, places=12)
+
     def test_invalid_input(self):
         from audit import calibration_resolution
         for raw in ({"p": np.zeros((1, 5)), "y": [0], "group": [1]},

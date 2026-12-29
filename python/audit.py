@@ -98,6 +98,9 @@ def stage_calibration(raw):
           and np.allclose(p.sum(axis=1), 1, rtol=0, atol=1e-9)
           and np.isin(y, range(5)).all() and np.isin(stage, range(3)).all(),
           "Invalid calibration values")
+    # Form bin indices and residuals in binary64, so a stored float32
+    # probability just below a bin edge cannot round into the next bin.
+    p = p.astype(np.float64, copy=False)
     out = []
     for label in range(5):
         bucket = np.minimum(9, (10 * p[:, label]).astype(int))
@@ -181,6 +184,9 @@ def calibration_resolution(raw):
     check(np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all()
           and np.allclose(p.sum(axis=1), 1, rtol=0, atol=1e-9)
           and np.isin(y, range(5)).all(), "Invalid calibration values")
+    # Derive every nested grid from the represented probability in binary64.
+    # Multiplying float32 scores before widening can merge adjacent bins.
+    p = p.astype(np.float64, copy=False)
     matches, inverse, counts = np.unique(group, return_inverse=True, return_counts=True)
     weights = 1.0 / (len(matches) * counts[inverse])
     classes = []
