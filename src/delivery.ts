@@ -72,7 +72,6 @@ export function scoreDelivery(innings: Innings, event: Delivery, batting: readon
     requireRule(!unavailable.includes(dismissed), "dismissal", "This batter is already out or retired.");
     requireRule(!(event.batter && event.nonStriker) || dismissed === event.batter || dismissed === event.nonStriker,
       "dismissal", "The dismissed player must be one of the batters at the crease.");
-    innings.outs.push(dismissed);
   }
 
   if (event.bowler) {
@@ -96,6 +95,9 @@ export function scoreDelivery(innings: Innings, event: Delivery, batting: readon
     innings.overBowler = event.bowler;
     innings.bowler = event.bowler;
   }
+  // Validation is complete, so a rejected delivery cannot record a wicket
+  // before its bowler and allocation are checked.
+  if (dismissed) innings.outs.push(dismissed);
   innings.attempts += 1;
   innings.balls += Number(score.legal);
   innings.runs += score.total;
