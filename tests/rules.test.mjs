@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseOvers, overs } from "../build/site/src/units.js";
-import { validateDelivery } from "../build/site/src/delivery.js";
+import { validateDelivery, scoreDelivery } from "../build/site/src/delivery.js";
 import { Session } from "../build/site/src/session.js";
 
 export const config = (format = "t20i", limit = 120, method = "manual") => ({
@@ -203,4 +203,19 @@ test("late lineups are visible only after their sourced event and validate earli
   assert.throws(() => add(s,{type:"lineup",side:0,eleven:xi,source:"Second sheet"}),/already confirmed/);
   assert.throws(() => add(s,{type:"delivery",bat:1,batter:"Unlisted player",bowler:"First bowler"}),/unavailable/);
   assert.deepEqual(Session.open(s.export()).current,s.current);
+});
+
+test("direct delivery scoring leaves the innings unchanged if bowler validation rejects a wicket", () => {
+  const s = new Session(config());
+  add(s,{type:"start"});
+  add(s,{type:"delivery",bat:0,batter:"A1",nonStriker:"A2",bowler:"First"});
+  const innings = structuredClone(s.current.innings[0]);
+  const before = structuredClone(innings);
+  const wicket = {type:"delivery",bat:0,batter:"A1",nonStriker:"A2",bowler:"Relief",wicket:{kind:"bowled",player:"A1"}};
+  assert.throws(() => scoreDelivery(innings,wicket,[],[]), /mid-over/);
+  assert.deepEqual(innings,before);
+  scoreDelivery(innings,{...wicket,bowler:"First"},[],[]);
+  assert.deepEqual(innings.outs,["A1"]);
+  assert.equal(innings.wickets,1);
+  assert.equal(innings.balls,before.balls+1);
 });
