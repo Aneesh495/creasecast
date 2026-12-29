@@ -35,3 +35,18 @@ test("ordinary calibration and finite bands are preserved", () => {
   assert.ok(forecasted.probabilities[0] > forecasted.probabilities[1]);
   assert.deepEqual(forecasted.bands, [64, 65, 66]);
 });
+
+test("finite artifact weights cannot produce nonfinite forecast output", () => {
+  const saturatedHidden = model(1, [0, 0, 0, 0, 0, 0]);
+  saturatedHidden.weights[1].fill(Number.MAX_VALUE);
+  saturatedHidden.weights[2][0][0] = 2;
+  assert.equal(forecast(position, saturatedHidden).kind, "unavailable");
+
+  const saturatedOutput = model(1, [2, 1, 0, 0, 2, Number.MAX_VALUE]);
+  assert.equal(forecast(position, saturatedOutput).kind, "unavailable");
+
+  const overflowHidden = model(1, [0, 0, 0, 0, 0, 0]);
+  overflowHidden.weights[1][0] = Number.MAX_VALUE;
+  overflowHidden.weights[0][0][0] = Number.MAX_VALUE;
+  assert.equal(forecast(position, overflowHidden).kind, "unavailable");
+});
