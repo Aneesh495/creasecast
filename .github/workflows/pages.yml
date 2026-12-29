@@ -1,0 +1,51 @@
+name: Deploy GitHub Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify public browser demo
+        run: |
+          make bootstrap
+          python3 -m pip install -r requirements.txt
+          make test-research test
+          python3 scripts/prepare.py --without-table
+          mkdir -p _site
+          cp build/site/index.html _site/
+          cp -R build/site/src build/site/web _site/
+          test ! -e _site/local/standard.json
+          sed -i 's|<footer>CreaseCast|<footer>Public rules preview • Archive, trained model, and licensed ICC table are not bundled. CreaseCast|' _site/index.html
+      - run: test -s _site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
