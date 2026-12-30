@@ -19,6 +19,11 @@ test("overs use integer legal balls", () => {
   for (let balls = 0; balls <= 300; balls++) assert.equal(parseOvers(overs(balls)), balls);
   assert.equal(parseOvers("12.4"), 76);
   assert.throws(() => parseOvers("12.6"));
+  for (const balls of [59_994, 59_999, 60_000, 60_005, 75_321, 99_998, 99_999]) {
+    assert.equal(parseOvers(overs(balls)), balls);
+  }
+  assert.throws(() => parseOvers("16666.4"), /Legal balls/);
+  assert.throws(() => parseOvers("99999.5"), /Legal balls/);
 });
 
 test("extras and free hit rules", () => {
