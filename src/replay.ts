@@ -119,16 +119,24 @@ export function importReplay(value: unknown): Replay {
     const side = teamIndex(innings.team);
     requireRule(side === 0 || side === 1, "archive", "An innings names a team outside the match.");
     const opposing: Side = side === 0 ? 1 : 0;
+    // A supplied final chase target can also disagree with the ordinary
+    // score when no method label or allocation change was archived. We
+    // cannot recover the revision timeline from that final value alone.
+    const recordedTarget = format !== "Test" && !innings.super_over && ordinal >= 1 && innings.target
+      ? integer(innings.target.runs, "Archived target runs", 1, 100_000)
+      : undefined;
+    const revisedChase = format !== "Test" && ordinal >= 1 &&
+      (adjusted || (recordedTarget !== undefined && recordedTarget !== totals[opposing]! + 1));
     let unsupported = innings.super_over ? "Calibration excludes Super Overs."
       : innings.miscounted_overs ? "An umpire over count differs from the legal-ball count."
-      : format !== "Test" && ordinal >= 1 && adjusted ? "The final adjusted target is archived without its revision timeline."
+      : revisedChase ? "The final adjusted target is archived without its revision timeline."
       : info.gender !== "male" ? "The fitted cohort is men's internationals."
       : undefined;
     const inningsLimit = innings.super_over ? info.balls_per_over : limit;
     let target: number | null = null;
     if (!innings.super_over) {
       if (format === "Test" && complete[opposing] === 2) target = totals[opposing]! - totals[side]! + 1;
-      else if (format !== "Test" && ordinal === 1 && !adjusted) target = totals[opposing]! + 1;
+      else if (format !== "Test" && ordinal === 1 && !revisedChase) target = totals[opposing]! + 1;
     }
     let runs = integer(innings.penalty_runs?.pre ?? 0, "Pre-innings penalties", 0, 999);
     let wickets = 0;

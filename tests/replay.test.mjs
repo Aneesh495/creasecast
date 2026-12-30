@@ -84,3 +84,29 @@ test("archive replay rejects dates that are not calendar days", () => {
     assert.throws(() => importReplay(bundle), {name:"RuleError",code:"archive",message:/valid match date/});
   }
 });
+
+test("an archived revised target with unchanged overs is not invented as ordinary play", () => {
+  const create = target => ({id:1234567,cricsheet:{
+    meta:{data_version:"1.1.0",revision:1},
+    info:{dates:["2026-01-01"],teams,team_type:"international",match_type:"T20",
+      balls_per_over:6,gender:"male",overs:20,outcome:{winner:"India"}},
+    innings:[score(teams[0]),{...score(teams[1]),...(target === undefined ? {} : {target})}],
+  }});
+  for (const target of [undefined,{runs:2,overs:20}]) {
+    const starts=importReplay(create(target)).frames.filter(f=>f.kind==="start");
+    assert.equal(starts[1].position.target,2);
+    assert.equal(starts[1].position.unsupported,undefined);
+  }
+  for (const target of [{runs:3,overs:20},{runs:1,overs:20},{runs:2,overs:18}]) {
+    const result=importReplay(create(target));
+    const chase=result.frames.filter(f=>f.position.inning===2 && f.kind!=="result");
+    assert.ok(chase.length>=2);
+    for (const frame of chase) {
+      assert.equal(frame.position.target,null);
+      assert.match(frame.position.unsupported,/adjusted target.*revision timeline/);
+    }
+  }
+  for(const runs of [0,1.5,"3",NaN]) {
+    assert.throws(()=>importReplay(create({runs,overs:20})), {name:"RuleError",code:"integer"});
+  }
+});
