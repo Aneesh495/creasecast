@@ -22,9 +22,9 @@ export function label(value: unknown, field: string, max = 120): string {
 }
 
 export function parseOvers(input: string): number {
-  const parts = /^(\d{1,4})(?:\.([0-5]))?$/.exec(input.trim());
+  const parts = /^(\d{1,5})(?:\.([0-5]))?$/.exec(input.trim());
   requireRule(parts, "overs", "Use cricket notation such as 12.4 for 12 overs and four legal balls.");
-  return Number(parts[1]) * 6 + Number(parts[2] ?? 0);
+  return integer(Number(parts[1]) * 6 + Number(parts[2] ?? 0), "Legal balls", 0, 99_999);
 }
 
 export function overs(balls: number): string {
